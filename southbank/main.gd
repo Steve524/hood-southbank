@@ -133,10 +133,10 @@ func build(world):
 		if !is_instance_valid(district): return
 	bloom.place(district, center(20))
 	cinders.place(district, center(16))
-	people.post(&"sb_boss",center(16)+Vector3(0,0.1,5.2),PI)
+	people.post(&"sb_boss",center(16)+Vector3(0,0.1,5.2),0.0)
 	people.crowd(center(16)+Vector3(-6,0.1,0),4,1.6,0.0,true)
 	people.crowd(center(16)+Vector3(6,0.1,1),3,1.3,0.0,true)
-	people.post(&"sb_garden",center(20)+Vector3(0,0.1,7.1),PI)
+	people.post(&"sb_garden",center(20)+Vector3(0,0.1,7.1),0.0)
 	people.crowd(center(20)+Vector3(0,0.1,-7),3,1.2)
 	people.post(&"sb_racer",Vector3(9,0.1,291),PI/2)
 	people.crowd(Vector3(10.5,0.1,295),4,1.5)
@@ -218,6 +218,11 @@ func piece(key: String, at: Vector3, yaw := 0.0):
 	n.position = at
 	n.rotation.y = yaw
 	n.name = "%s_%d" % [path.get_file().get_basename(),tick()]
+	# Loose trash bags and boxes send their position to co-op players, who may not
+	# have built the room yet. The rooms are fine without them.
+	if n is BuildingInterior:
+		for loose in n.find_children("*","RigidBody3D",true,false):
+			if loose is WorldProp: loose.free()
 	district.add_child(n)
 	return n
 
@@ -391,7 +396,7 @@ func block(i, p):
 				var key = "Foundry" if i==14 else "FoundrySouth"
 				await towers.raise(key,{"scene":"CastIronLoft/CastIronLoft_"+("green" if i==14 else "cream"),"at":p+Vector3(0,0,-12),"yaw":PI,
 					"half":12.0,"front":0.0,"depth":24.0,"floors":4,"sign":"tower_foundry","stone":"4b2a25","tint":Color(0.94,0.9,0.86),"pent":0})
-				people.post(&"sb_super",p+Vector3(-7.4,0.15,-5),PI/2)
+				people.post(&"sb_super",p+Vector3(-7.4,0.15,-5),-PI/2)
 				people.crowd(p+Vector3(3,0.12,-6.5),2,0.9)
 				people.crowd(p+Vector3(8,0.1,-15),3,1.1)
 			else:
@@ -435,7 +440,7 @@ func corner(key, at, yaw := 0.0):
 func yard(p, i):
 	var key = CORNERS[(i*7)%CORNERS.size()]
 	corner(key,p+Vector3(-3,0,-2.5),0.0)
-	if key=="corner_homeless_nook": people.post(&"homeless",p+Vector3(-3,0.1,2.2),0.0)
+	if key=="corner_homeless_nook": people.post(&"homeless",p+Vector3(-3,0.1,2.2),PI)
 	else: people.crowd(p+Vector3(-3,0.1,3),3,1.4)
 	picture("poster_%d" % (1+i%4),p+Vector3(6,1.6,3),Vector2(0.9,1.35))
 
@@ -454,7 +459,7 @@ func park(i, p):
 				people.crowd(p+Vector3(3.2*s,0.1,2.5),4,1.6)
 				people.crowd(p+Vector3(6.6*s,0.1,-3.5),3,1.2)
 			prop("food_cart",p+Vector3(-7,0.05,-9),PI)
-			people.post(&"sb_cart",p+Vector3(-7,0.1,-7.9),PI)
+			people.post(&"sb_cart",p+Vector3(-7,0.1,-7.9),0.0)
 			people.crowd(p+Vector3(1,0.1,-6),4,1.0,7.0)
 			for z in [-2,5]: # String lights
 				for side in [-1,1]: box(p+Vector3(11*side,1.9,z),Vector3(0.14,3.8,0.14),INK)
@@ -478,7 +483,7 @@ func park(i, p):
 				for z in [-7,0,7]: prop("market_stall",p+Vector3(8*s,0.05,z),-PI/2*s)
 				people.crowd(p+Vector3(4.3*s,0.1,4),3,1.1)
 				people.crowd(p+Vector3(4.6*s,0.1,-6),2,0.8)
-				people.post(&"sb_fruit",p+Vector3(9.3*s,0.1,0),PI/2*s)
+				people.post(&"sb_fruit",p+Vector3(7.6*s,0.1,2.2),PI/2*s) # beside the stall, the awning hides anyone behind it
 			prop("food_cart",p+Vector3(0,0.05,9),PI)
 			people.post(&"sb_cart",p+Vector3(0,0.1,10.1),0.0)
 			people.crowd(p,5,1.0,8.0)
@@ -492,8 +497,8 @@ func park(i, p):
 		22: # Camp under the trees
 			corner("corner_homeless_camp",p+Vector3(-5,0,-9))
 			corner("corner_junk_pile",p+Vector3(4,0,11),PI)
-			people.post(&"homeless",p+Vector3(-5,0.1,-3.4),0.0)
-			people.post(&"homeless",p+Vector3(-1.5,0.1,-4),0.5)
+			people.post(&"homeless",p+Vector3(-5,0.1,-3.4),PI)
+			people.post(&"homeless",p+Vector3(-1.5,0.1,-4),PI-0.5)
 			people.crowd(p+Vector3(5,0.1,2),3,1.3)
 		_: # Fountain park
 			box(p+Vector3(0,0.18,0),Vector3(8.4,0.36,8),"348593")
@@ -609,7 +614,7 @@ func venue(shop, p):
 	piece("Props/Box01" if freight else "ShopProps/SodaMachine",q+Vector3(-2,1.18,2.5),PI)
 	# Someone behind the counter, customers in front of it.
 	var staff = STAFF[title]
-	people.post(staff[0],q+Vector3(0,0.12,4.0),PI)
+	people.post(staff[0],q+Vector3(0,0.12,4.0),0.0)
 	if !picture("menu_"+title.to_lower().replace(" ","_"),q+Vector3(0,2.75,5.78),Vector2(3.6,1.8),PI):
 		sign_at(q+Vector3(0,2.6,5.8),staff[1],"fff3bf",0.007)
 	if staff[2]!="": prop(staff[2],q+Vector3(-4.2 if staff[2]!="espresso_bar" else 1.0,0.0 if staff[2]!="espresso_bar" else 1.17,4.9 if staff[2]!="espresso_bar" else 2.5),PI)

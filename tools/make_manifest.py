@@ -37,7 +37,7 @@ STAFF = {
         [("sb_bloom", "Sell Night Bloom"), ("sb_florist_ask", "What are you buying?")],
         {"sb_bloom": "Pleasure. You were never here.",
          "sb_florist_ask": "Night Bloom. Moss grows it at the garden two blocks west. I pay cash, more if the Cinders vouch for you."}),
-    "sb_dispatch": ("Rook", "1:bandana,2:bomber_jacket", 1.80,
+    "sb_dispatch": ("Rook", "1:bandana,2:track_jacket_red", 1.80,
         ["Red Line dispatch. You driving or loitering?", "Got a run if you've got wheels."],
         ["Three stops, no questions.", "Press, Freight, Court. In that order."],
         [("sb_dispatch", "Take a delivery run"), ("sb_route", "How does it work?")],
@@ -51,7 +51,7 @@ STAFF = {
         ["Loading dock's for couriers.", "Got a ticket, or just lost?"],
         ["That one's ticking. Leave it.", "Lift with your knees!"],
         [("sb_collect", "Collect a parcel")], {"sb_collect": "Straight to Ember. Don't shake it."}),
-    "sb_boss": ("Ember", "1:bandana,2:bomber_jacket,8:sunglasses", 1.82,
+    "sb_boss": ("Ember", "1:bandana,2:track_jacket_red,8:sunglasses", 1.82,
         ["You're standing in Cinders Court. Make it count.", "Talk."],
         ["Harbour Boys cross that canal, they swim back.", "Red on the door means ours."],
         [("sb_deliver", "Hand over a parcel"), ("sb_ledger", "Where do I stand?"), ("sb_who", "Who are the Cinders?")],
@@ -112,9 +112,11 @@ GANG = '''const GANGS := {
 	},'''
 
 manifest = {
-    "id": "southbank", "name": "Southbank", "author": "Steven", "version": "2.0.0",
+    "id": "southbank", "name": "Southbank", "author": "Steven", "version": "2.0.1",
     "description": "A second district south of town: towers you can walk into, flats to rob or buy, shops with real owners, the Cinders crew, Night Bloom and street races. Open Southbank on your phone for directions.",
     "entry": "main.gd", "kind": "gameplay", "mod_api": 1, "game_version": "0.14.38",
+    "tags": ["Items", "Characters", "World"],
+    "workshop_id": 3864284561,
     "patches": [
         {"script": "res://scripts/gangs/gang_catalog.gd", "find": "const GANGS := {", "replace": GANG},
         {"script": "res://scripts/npc/dialogue_bank.gd", "find": "const ARCHETYPES := {", "replace": "const ARCHETYPES := {" + rows},
