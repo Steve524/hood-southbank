@@ -141,8 +141,9 @@ func build(world):
 	people.post(&"sb_racer",Vector3(9,0.1,291),PI/2)
 	people.crowd(Vector3(10.5,0.1,295),4,1.5)
 	people.crowd(STOP+Vector3(3,0,2),3,1.0)
-	for s in [-1,1]:
-		picture("billboard_%d" % (1 if s<0 else 2),Vector3(146+s*11,6.4,221),Vector2(7,3.5),0.0)
+	# On the building fronts either side of the gate, clear of its sign and the road.
+	billboard("billboard_1",Vector3(124,6.4,214.12),0.0)
+	billboard("billboard_2",Vector3(155.75,6.4,233),-PI/2)
 	shuttle(HOME, STOP + Vector3(-2,0.15,0), "SOUTHBANK")
 	shuttle(STOP, HOME + Vector3(-2,0.15,0), "OLD TOWN")
 	towers.list_penthouse()
@@ -276,6 +277,10 @@ func picture(key, at, size: Vector2, yaw := 0.0, parent = null):
 	(parent if parent else district).add_child(n)
 	return n
 
+func billboard(key, at, yaw):
+	box(at,Vector3(7.3,3.8,0.24),INK,false).rotation.y = yaw
+	picture(key,at+Vector3.BACK.rotated(Vector3.UP,yaw)*0.14,Vector2(7,3.5),yaw)
+
 func sign_at(at, words, color, pixels := 0.012, yaw := PI, parent = null):
 	var label = Label3D.new()
 	label.text = words
@@ -376,7 +381,7 @@ func block(i, p):
 		for s in [-1,1]:
 			piece("Props/TrashBag",p+Vector3(s*12,0,6))
 			piece("ShopProps/UrbanTree",p+Vector3(s*13,0,-4))
-		picture("mural_%d" % (1+i%4),p+Vector3(0,2.05,0.32),Vector2(8,4))
+		picture("mural_%d" % (1+i%4),p+Vector3(0,2.05,0.17),Vector2(8,4))
 		people.crowd(p+Vector3(-13,0.1,-14.5),2,0.9)
 		return
 	match kind:
@@ -435,6 +440,17 @@ func corner(key, at, yaw := 0.0):
 	# Its own people were saved in the scene; ours stream in with the players.
 	for c in n.get_children():
 		if c is Npc or c is NpcGroupPoint: c.free()
+	if key=="corner_brick_lounge":
+		# Made to stand against a building. Close the back so its art has a wall.
+		for x in [-5,1]: piece("UrbanFences/Fence_brick_wall",at+Vector3(x,0,0.04).rotated(Vector3.UP,yaw),yaw)
+		piece("UrbanFences/Fence_brick_wall_small",at+Vector3(-1,0,-0.06).rotated(Vector3.UP,yaw),yaw)
+		n.get_node("Painting").position.y -= 0.2
+		n.get_node("Clock").position.y -= 0.25
+	elif key=="corner_junk_pile":
+		# Its pallets lean on something too.
+		for x in [-2.5,0.55]: piece("UrbanFences/Fence_plackard_closed",at+Vector3(x,0,-0.1).rotated(Vector3.UP,yaw),yaw)
+	elif key=="corner_junk_yard":
+		n.get_node("Bottle").position.y -= 0.17 # stood on air
 	return n
 
 func yard(p, i):
@@ -442,7 +458,11 @@ func yard(p, i):
 	corner(key,p+Vector3(-3,0,-2.5),0.0)
 	if key=="corner_homeless_nook": people.post(&"homeless",p+Vector3(-3,0.1,2.2),PI)
 	else: people.crowd(p+Vector3(-3,0.1,3),3,1.4)
-	picture("poster_%d" % (1+i%4),p+Vector3(6,1.6,3),Vector2(0.9,1.35))
+	# The game's wooden notice board, with a poster on each side.
+	var at = p+Vector3(5.2,0,-2.5)
+	piece("Props/SignPostWood",at)
+	picture("poster_%d" % (1+i%4),at+Vector3(0,2.2,0.07),Vector2(0.9,1.35))
+	picture("poster_%d" % (1+(i+1)%4),at+Vector3(0,2.2,-0.07),Vector2(0.9,1.35),PI)
 
 func park(i, p):
 	box(p,Vector3(27,0.08,27),"grass" if i not in [18,32] else "dt_pave",false)
@@ -465,7 +485,7 @@ func park(i, p):
 				for side in [-1,1]: box(p+Vector3(11*side,1.9,z),Vector3(0.14,3.8,0.14),INK)
 				box(p+Vector3(0,3.72,z),Vector3(22,0.03,0.03),INK,false)
 				for x in range(-10,11,2): box(p+Vector3(x,3.6,z),Vector3(0.16,0.2,0.16),"ffd27a" if x%4 else "ff6f61",false)
-			radio(p+Vector3(1.9,0.9,8))
+			radio(p+Vector3(1.9,0.05,8))
 		18: # Ball court
 			box(p+Vector3(0,0.05,0),Vector3(15,0.03,24),"7d4636",false)
 			for z in [-11.9,0,11.9]: box(p+Vector3(0,0.075,z),Vector3(15,0.012,0.12),"efe7d2",false)
@@ -477,7 +497,7 @@ func park(i, p):
 			people.crowd(p+Vector3(0,0.1,-3),5,1.0,6.0)
 			box(p+Vector3(-13.2,2.2,0),Vector3(0.35,4.4,10),"dt_kerb")
 			picture("mural_4",p+Vector3(-12.99,2.3,0),Vector2(8.4,4.1),PI/2)
-			radio(p+Vector3(10,0.95,1.2))
+			radio(p+Vector3(10,0.05,1.2))
 		32: # Street market
 			for s in [-1,1]:
 				for z in [-7,0,7]: prop("market_stall",p+Vector3(8*s,0.05,z),-PI/2*s)

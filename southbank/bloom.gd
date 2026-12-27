@@ -4,6 +4,8 @@ const BLOOM := &"sb_night_bloom"
 const TICKET := &"sb_bloom_claim"
 const CREW := &"southbank_cinders"
 const GROW_SECONDS := 90.0
+const PICKET := "UrbanFences/Fence_white_picket_fence_closed_left"
+const BUSH := "res://assets/ProduceProducts/Canabis/Canabis_Stage03.glb"
 var cash
 var gangs
 var remaining := {}
@@ -29,24 +31,49 @@ func place(world, p):
 	flowers.clear()
 	previous_stage = -1
 	var city = get_parent()
-	city.box(p,Vector3(20,0.1,20),"344838",false)
+	city.box(p,Vector3(20,0.1,20),"grass",false)
+	for z in range(-9,5,2): city.box(p+Vector3(0,0.06,z),Vector3(2.6,0.04,1.6),"dt_pave",false)
+	var bud = SphereMesh.new()
+	bud.radius = 0.11
+	bud.height = 0.3
+	bud.radial_segments = 6
+	bud.rings = 3
 	for s in [-1,1]:
-		city.box(p+Vector3(s*9.9,0.55,0),Vector3(0.22,1.1,20),"765234")
-		city.box(p+Vector3(s*6,0.55,-9.9),Vector3(8,1.1,0.22),"765234")
-		city.box(p+Vector3(s*5,0.23,0),Vector3(5.5,0.46,13),"583928")
+		for j in 9: city.piece(PICKET,p+Vector3(s*9.9,0,-8.89+j*2.22),PI/2)
+		for j in 3: city.piece(PICKET,p+Vector3(s*(4.44+j*2.22),0,-9.9))
+		city.box(p+Vector3(s*3.3,2,-9.9),Vector3(0.26,4,0.26),"765234")
+		city.box(p+Vector3(s*5,0.23,0),Vector3(5.5,0.46,13),"kit_floorWood")
+		city.box(p+Vector3(s*5,0.46,0),Vector3(5.2,0.05,12.7),"2e2119",false)
+		city.prop("park_bench",p+Vector3(s*5.6,0.05,-8.4))
+		city.piece("res://scenes/props/plant_3.tscn",p+Vector3(s*8.8,0.05,-8.7))
+		city.piece("res://scenes/props/plant_2.tscn",p+Vector3(s*2.7,0.05,-8.7))
 		for x in [3.5,5,6.5]:
 			for z in range(-5,6,2):
 				var at = p+Vector3(x*s,0.45,z)
-				city.box(at+Vector3.UP*0.35,Vector3(0.13,0.7,0.13),"427531",false)
-				for v in [-1,1]:
-					var leaf = city.box(at+Vector3(0.19*v,0.46,0),Vector3(0.55,0.12,0.33),"599551",false)
-					leaf.rotation.z = v*0.55
-				var flower = city.box(at+Vector3.UP*0.8,Vector3(0.37,0.36,0.37),"c06ce4",false)
-				flower.rotation.y = x+z
+				var bush = city.piece(BUSH,at,x*s+z)
+				bush.scale = Vector3.ONE*0.6
+				var flower = city.box(at+Vector3.UP*1.05,Vector3.ONE,"c06ce4",false)
+				flower.mesh = bud
+				flower.rotation.y = x*s+z
+				for v in 3:
+					var small = MeshInstance3D.new()
+					small.mesh = bud
+					small.material_override = flower.material_override
+					small.position = Vector3(0.22,-0.22-0.1*v,0).rotated(Vector3.UP,v*TAU/3)
+					small.scale = Vector3.ONE*0.75
+					flower.add_child(small)
 				flowers.append(flower)
-	city.box(p+Vector3(0,1.7,8),Vector3(10,3.4,0.3),"292132")
-	board = city.sign_at(p+Vector3(0,2.35,7.8),"NIGHT BLOOM  /  $120 PER PLOT\nTEND AT 45s OR WAIT 90s   >   NIGHT OWL","e6b5ff",0.007)
+	# The name over the way in, the prices behind the bench.
+	city.box(p+Vector3(0,3.6,-9.9),Vector3(6.9,1.1,0.2),"292132")
+	for s in [-1,1]: city.sign_at(p+Vector3(0,3.6,-9.9+s*0.12),"NIGHT BLOOM","e6b5ff",0.013,PI if s<0 else 0.0)
+	city.box(p+Vector3(0,2.4,8),Vector3(10,4.8,0.3),"292132")
+	board = city.sign_at(p+Vector3(0,4.1,7.83),"$120 A PLOT","ffe2a8",0.016)
+	city.sign_at(p+Vector3(0,3.15,7.83),"TEND AT 45s  /  WAIT 90s","e6b5ff",0.01)
+	city.sign_at(p+Vector3(0,2.4,7.83),"SELL TO NIGHT OWL","e6b5ff",0.01)
 	city.piece("ShopProps/PrepTable",p+Vector3(0,0,6))
+	city.piece("ShopProps/UrbanTree",p+Vector3(-8.3,0,8.6))
+	city.piece("res://assets/ProduceProducts/Canabis/Canabis_Soil.glb",p+Vector3(-3.6,0.45,7.4),PI/2)
+	city.piece("res://assets/ProduceProducts/Canabis/Canabis_JerryCan_Water.glb",p+Vector3(-2.7,0.47,7.3),PI/2)
 	update_flowers()
 
 func _process(delta):
