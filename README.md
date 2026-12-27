@@ -31,12 +31,13 @@ The mod builds the same district, interaction count, pedestrian paths and traffi
 
 ## Footage
 
-These short in-game clips show the scale and activities. They were recorded from a fresh local co-op session.
+These clear 1280 × 720 MP4 clips were recorded from a fresh local co-op session in daylight.
 
-- [Southbank flyover](footage/southbank-flyover.gif)
-- [Enterable Last Stop cafe](footage/southbank-last-stop.gif)
-- [Cinders street faction](footage/southbank-cinders.gif)
-- [Night Bloom garden](footage/southbank-bloom-garden.gif)
+- [Getting to Southbank from Old Town](footage/southbank-getting-there-clear.mp4)
+- [Southbank flyover](footage/southbank-flyover-clear.mp4)
+- [Enterable Last Stop cafe](footage/southbank-last-stop-clear.mp4)
+- [Cinders street faction](footage/southbank-cinders-clear.mp4)
+- [Night Bloom garden](footage/southbank-bloom-garden-clear.mp4)
 
 The ten storefronts use real HOOD interaction areas. You can walk inside them, buy food and drinks, run the Cinders route, grow Night Bloom, sell it at Night Owl and drive the Canal Sprint.
 
