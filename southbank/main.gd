@@ -72,6 +72,13 @@ func center(i: int) -> Vector3:
 	return Vector3(-119 + 48 * (i % 6), 0.12, 248 + 48 * floori(i / 6.0))
 
 func build(world):
+	# World-ready can be emitted again when a co-op peer finishes its scene.
+	# Keep one deterministic district per world. Duplicating routes here would
+	# make traffic spawn with different node paths on the two peers.
+	if is_instance_valid(district):
+		return
+	if world.get_node_or_null("Southbank") != null:
+		return
 	var rig = WorldMapRig.current
 	if !rig or !world.has_node("City/Fences/Fence_brick_wall40") or rig.bounds_max.y > 215:
 		api.log_error("Southbank needs the original downtown map.", "southbank")

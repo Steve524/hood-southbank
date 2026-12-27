@@ -25,8 +25,19 @@ The district adds 48 blocks on a 308 × 400 metre street grid with sidewalks, tr
 | Canal Sprint | Drive south under START. Follow the numbered gates in order. Turn at the intersection after each sign. Finish within 115 seconds for $150 or under 85 seconds for $240. Getting out ends the run. |
 | Last Stop, Fat Slice, Blue Hour, Stacks, Sugar Rush, Pier Nine | Walk inside and use the counter for coffee, pizza, soda, burgers, doughnuts and water. |
 
-## Compatibility
+## Co-op
 
-Southbank uses HOOD's mod API and a single text patch to register the Cinders in the gang catalogue. Game updates that change this catalogue, world layout or scene paths can break the mod. Avoid combining it with other mods that replace the south edge of downtown. During a local two-player test, the client logged missing vehicle network messages while joining. Both players loaded the district and the client used the shuttle and a shop. The garden display is local to the host in co-op. The bench tracks each grower's claim on the host.
+The mod builds the same district, interaction count, pedestrian paths and traffic paths on both peers. A fresh two-player test stayed error-free for more than 30 seconds. Both peers loaded Southbank and the client used the shuttle. The garden display is local to the host in co-op. The bench tracks each grower's claim on the host.
 
-HOOD and its game assets belong to AOZ and their respective owners. The mod loads city pieces and character models from your own installation. No extracted game assets or game scripts are included. The preview is an in-game screenshot.
+## Footage
+
+These short in-game clips show the scale and activities. They were recorded from a fresh local co-op session.
+
+- [Southbank flyover](footage/southbank-flyover.gif)
+- [Enterable Last Stop cafe](footage/southbank-last-stop.gif)
+- [Cinders street faction](footage/southbank-cinders.gif)
+- [Night Bloom garden](footage/southbank-bloom-garden.gif)
+
+The ten storefronts use real HOOD interaction areas. You can walk inside them, buy food and drinks, run the Cinders route, grow Night Bloom, sell it at Night Owl and drive the Canal Sprint.
+
+HOOD and its game assets belong to AOZ and their respective owners. The mod loads city pieces and character models from your own installation. No extracted game assets or game scripts are included. The preview and footage are in-game captures.

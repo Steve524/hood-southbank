@@ -2,7 +2,7 @@
   "id": "southbank",
   "name": "Southbank",
   "author": "Steven",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Catch the shuttle near spawn, run parcels across town, meet the Cinders and grow Night Bloom. Open Southbank on your phone for directions.",
   "entry": "main.gd",
   "kind": "gameplay",
