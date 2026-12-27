@@ -1,0 +1,18 @@
+{
+  "id": "southbank",
+  "name": "Southbank",
+  "author": "Steven",
+  "version": "1.0.0",
+  "description": "Catch the shuttle near spawn, run parcels across town, meet the Cinders and grow Night Bloom. Open Southbank on your phone for directions.",
+  "entry": "main.gd",
+  "kind": "gameplay",
+  "mod_api": 1,
+  "game_version": "0.14.38",
+  "patches": [
+    {
+      "script": "res://scripts/gangs/gang_catalog.gd",
+      "find": "const GANGS := {",
+      "replace": "const GANGS := {\n\t&\"southbank_cinders\": {\n\t\t\"display_name\": \"The Cinders\", \"short_name\": \"Cinders\", \"member_name\": \"Cinder\",\n\t\t\"color\": Color(1.0, 0.12, 0.08), \"tint\": Color(0.43, 0.09, 0.08),\n\t\t\"model\": \"res://assets/Characters/BaseCharacterPSX.glb\", \"look\": \"random\",\n\t\t\"worn\": \"1:bandana,2:bomber_jacket\", \"worn_tint\": Color(2.1, 0.18, 0.13),\n\t\t\"blurb\": \"Southbank couriers. Red jackets, cash on delivery.\",\n\t\t\"rivals\": [&\"harbour\"], \"tracks_respect\": true, \"hostile_on_sight\": false,\n\t\t\"respect_member_killed\": -250, \"respect_member_robbed\": -100,\n\t\t\"respect_contact_killed\": -500, \"respect_rival_killed\": 0,\n\t},"
+    }
+  ]
+}
