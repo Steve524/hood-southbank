@@ -8,16 +8,17 @@ A free, unofficial second district for **HOOD 0.14.38**, by Steven. It has tower
 
 [![Southbank walkthrough](footage/southbank-walkthrough.webp)](footage/southbank-walkthrough.mp4)
 
-[Watch the full video](footage/southbank-walkthrough.mp4) (87 seconds, 1280 x 720, no sound).
+[Watch the full video](footage/southbank-walkthrough.mp4) (117 seconds, 1280 x 720, no sound).
 
 Head past the southeast gas station and through the arch, or take the free shuttle near the starting street. Open **Southbank** on the phone and tap any place for a map marker.
 
 | | |
 | --- | --- |
+| ![Busy streets](footage/street.gif) | ![Southbank at night](footage/night.gif) |
 | ![Canal Heights lobby](footage/tower.gif) | ![Inside a flat](footage/flat.gif) |
-| ![Last Stop cafe](footage/shop.gif) | ![Block party](footage/party.gif) |
+| ![Last Stop cafe](footage/shop.gif) | ![Canal Walk](footage/canal.gif) |
+| ![Night Bloom garden](footage/garden.gif) | ![Block party](footage/party.gif) |
 | ![Street market](footage/market.gif) | ![Cinders Court](footage/cinders.gif) |
-| ![A street at night](footage/street.gif) | ![Canal Walk](footage/canal.gif) |
 
 ## Get it
 

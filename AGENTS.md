@@ -31,6 +31,8 @@ Extract the scripts from `HOOD.pck` into a git-ignored `reference/` folder and r
 
 ## Test in the game
 
+Test with the `hood` MCP tools (HoodBridge) when you have them: `start_game` with this mod's folder, `restart_game` after edits, `stop_game` when done. Tell subagents who test to do the same.
+
 1. No errors in the log, solo and with a second player joining.
 2. Buy from a shop, run a delivery, ride an elevator, walk into an open flat.
 3. A walking path exists from the sidewalk into every building, and no route runs through a wall.
