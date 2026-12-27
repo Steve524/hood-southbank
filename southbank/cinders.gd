@@ -38,7 +38,14 @@ func place(world, p):
 	city.box(p+Vector3(0,1.5,7),Vector3(10,3,0.25),"261d20")
 	city.sign_at(p+Vector3(0,2.1,6.85),"RED LINE   >   THE PRESS   >   WEST FREIGHT\nRETURN HERE FOR CASH + RESPECT","ffcb96",0.006)
 	city.piece("ShopProps/PrepTable",p+Vector3(0,0,4))
-	city.box(p+Vector3(0,1.5,4),Vector3(0.7,0.4,0.5),red)
+	var lamp = OmniLight3D.new()
+	lamp.position = p+Vector3(0,3.0,4.2)
+	lamp.light_color = Color("ffcf9e")
+	lamp.omni_range = 7
+	lamp.light_energy = 1.6
+	lamp.distance_fade_enabled = true
+	lamp.distance_fade_begin = 45
+	world.add_child(lamp)
 	city.box(p+Vector3(-5,1,-7),Vector3(2,2,0.3),"261d20")
 	city.sign_at(p+Vector3(-5,1.45,-7.17),"LEDGER","ffcb96",0.006)
 	city.interact(p+Vector3(-5,1.25,-7.4),"Crew ledger","Check standing",ledger)

@@ -1,12 +1,28 @@
+![Southbank, a second district for HOOD. In development.](docs/banner.png)
+
 # Southbank
 
-A free, unofficial gameplay expansion for **HOOD 0.14.38** by Steven. Head past the southeast gas station and through the Southbank arch, or take the free shuttle near the starting street. Open **Southbank** on the phone and tap any destination for a map marker.
+A free, unofficial second district for **HOOD 0.14.38**, by Steven. It has towers you can walk into, flats to look around, shops with real people behind the counter, a new crew and a lot more street life.
+
+**Still in development.** It is playable now, and more is coming. Back up your save first.
 
 [![Southbank walkthrough](footage/southbank-walkthrough.webp)](footage/southbank-walkthrough.mp4)
 
-Click the clip for the full 1280 × 720 video.
+[Watch the full video](footage/southbank-walkthrough.mp4) (87 seconds, 1280 x 720, no sound).
 
-## Install on Windows
+Head past the southeast gas station and through the arch, or take the free shuttle near the starting street. Open **Southbank** on the phone and tap any place for a map marker.
+
+| | |
+| --- | --- |
+| ![Canal Heights lobby](footage/tower.gif) | ![Inside a flat](footage/flat.gif) |
+| ![Last Stop cafe](footage/shop.gif) | ![Block party](footage/party.gif) |
+| ![Street market](footage/market.gif) | ![Cinders Court](footage/cinders.gif) |
+
+## Get it
+
+[Subscribe on the Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3864284561) once the HOOD team has approved it, or install it by hand:
+
+## Install by hand on Windows
 
 1. Exit HOOD. Download the [source ZIP](https://github.com/Steve524/hood-southbank/archive/refs/heads/main.zip) and extract it.
 2. Copy the **southbank** folder to `%APPDATA%\Godot\app_userdata\HOOD\mods\`. Check that `mods\southbank\mod.json` is directly inside the mod folder.
@@ -40,17 +56,6 @@ Everyone needs the same version. Tested with two players on one PC: both build t
 ## Performance
 
 Crowds are the main cost. If the streets run slowly, lower Pedestrian density in the settings.
-
-## Footage
-
-- [Full walkthrough](footage/southbank-walkthrough.mp4)
-- [Canal Heights lobby](footage/1-canal-heights-lobby.mp4)
-- [Inside a flat](footage/2-apartment.mp4)
-- [Penthouse](footage/3-penthouse.mp4)
-- [Last Stop cafe](footage/4-last-stop-cafe.mp4)
-- [Block party](footage/5-block-party.mp4)
-- [Street market](footage/6-street-market.mp4)
-- [Cinders Court](footage/7-cinders-court.mp4)
 
 ## For modders
 

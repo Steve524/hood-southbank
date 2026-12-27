@@ -1,0 +1,38 @@
+# Southbank (HOOD mod)
+
+A map expansion for HOOD (Steam app 5165390, Godot 4.7, by AOZ). User-facing docs: [README.md](README.md).
+
+## Layout
+
+- `southbank/main.gd`: the district. Block plan (`BLOCKS`), shops, parks, roads, phone app, helpers.
+- `southbank/towers.gd`: walk-in towers, flats, elevators, the penthouse.
+- `southbank/people.gd`: staff posts and talk menus, crowds. `crew_group.gd`: Cinders on a corner.
+- `southbank/cinders.gd`, `bloom.gd`, `circuit.gd`: delivery run, Night Bloom, street race.
+- `southbank/assets/`: our own props, signs and murals, loaded at run time.
+- `tools/make_manifest.py`: writes `southbank/mod.json`. Edit names, lines, version and patches there, never in `mod.json`.
+- `footage/`, `docs/`: README and Workshop media.
+
+## Rules that keep it working
+
+- Never rename the mod `id`, item ids (`sb_*`) or the `Southbank/CanalHeights/Penthouse` node path: saves use them.
+- The `BAKE_BOX` patch is what lets NPCs walk here. New ground must stay inside it, and the grid under 30 million cells (0.15 m).
+- Co-op players build the district themselves. Fixed node names (`tick()`), seeded randomness, same order on every peer.
+- A joining player builds only ground and routes until their body has arrived. Heavy work before that breaks joining.
+- `yaw` 0 looks north (-Z), PI/2 west, PI south. Staff must face their customers.
+- Leave 1.5 m of clear floor inside a door: furniture boxes are grown before the walking map is baked.
+- Tower meshes have two-sided walls. A view from inside needs an opening cut in `cut()`.
+- Use the game's own furnished buildings, props and NPCs before making new ones. Never commit game files.
+
+## The game's code is the spec
+
+Extract the scripts from `HOOD.pck` into a git-ignored `reference/` folder and read them first. Most relevant, under `scripts/`: `world/interior/building_interior.gd`, `npc/npc.gd`, `npc/npc_nav.gd`, `npc/npc_group_point.gd`, `modding/hood_api.gd`.
+
+## Test in the game
+
+1. No errors in the log, solo and with a second player joining.
+2. Buy from a shop, run a delivery, ride an elevator, walk into an open flat.
+3. A walking path exists from the sidewalk into every building, and no route runs through a wall.
+4. Host and client have the same doors, prompts and buildings by name.
+5. Look at it on screen. Most mistakes here (people facing walls, blocked doors) never show in a log.
+
+Workshop publishing is public. Ask the maintainer first.

@@ -16,6 +16,7 @@ const MENUS := {
 	&"sb_cart": [&"hotdog",&"soda_can",&"pack_of_cigarettes"],
 	&"sb_fruit": [&"jar_jam",&"can_tomatoes",&"snack_candy_bar"],
 }
+const WOMEN := [&"sb_cafe",&"sb_burger",&"sb_donut",&"sb_fruit",&"sb_florist",&"sb_freight",&"sb_boss"]
 const THANKS := ["There you go.","Enjoy. Tell your friends.","Good choice.","Napkins cost extra. Kidding.","Come back hungry."]
 var city
 var posts := []
@@ -35,7 +36,8 @@ func clear(world):
 		boss._base_caps[0] += 8
 		boss.apply_density()
 
-func post(kind: StringName, at: Vector3, yaw := PI):
+# yaw 0 looks north (-Z), PI/2 west, PI south.
+func post(kind: StringName, at: Vector3, yaw: float):
 	posts.append({"kind":kind,"at":at,"yaw":yaw,"body":null,"down":-1.0})
 
 # People who stand and talk (spread > 0) or mill about (wander > 0).
@@ -78,7 +80,7 @@ func _process(delta):
 				body.queue_free()
 				row.body = null
 		elif gap<NEAR and made<1:
-			row.body = WorldRuntime.spawn_npc(row.kind,row.at,0.0,"","res://assets/Characters/BaseCharacterPSX.glb",NodePath(),0.0,{"yaw":row.yaw})
+			row.body = WorldRuntime.spawn_npc(row.kind,row.at,0.0,"",CharacterLook.FEMALE_MODEL_PATH if row.kind in WOMEN else "res://assets/Characters/BaseCharacterPSX.glb",NodePath(),0.0,{"yaw":row.yaw})
 			if row.body:
 				row.body.post_yaw = row.yaw
 				row.body.talk_owner = self
