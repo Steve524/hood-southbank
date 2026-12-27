@@ -39,6 +39,8 @@ var cinders
 var circuit
 var towers
 var people
+var air
+var traffic
 var folder := ""
 var ticks := 0
 var paced := false
@@ -52,7 +54,10 @@ func _mod_init(hood, mod):
 	add_child(circuit)
 	towers = load("res://mods/southbank/towers.gd").new()
 	people = load("res://mods/southbank/people.gd").new()
-	for part in [towers, people]:
+	air = load("res://mods/southbank/air.gd").new()
+	traffic = load("res://mods/southbank/traffic.gd").new()
+	add_child(traffic)
+	for part in [towers, people, air]:
 		add_child(part)
 		part.setup(self)
 	for part in [bloom, cinders]:
@@ -107,6 +112,7 @@ func build(world):
 	district = Node3D.new()
 	district.name = "Southbank"
 	world.add_child(district)
+	traffic.bind(world)
 	rig.bounds_min.x = minf(rig.bounds_min.x, -155)
 	rig.bounds_max.y = 617
 	rig.zoom_max = 245
@@ -196,20 +202,26 @@ func box(at: Vector3, size: Vector3, color: String, solid := true):
 	mesh.mesh = BoxMesh.new()
 	mesh.mesh.size = size
 	mesh.material_override = material(color)
+	mesh.position = at
 	if solid:
-		var body = StaticBody3D.new()
 		var hit = CollisionShape3D.new()
 		hit.shape = BoxShape3D.new()
 		hit.shape.size = size
-		body.add_child(hit)
-		body.add_child(mesh)
-		body.position = at
-		district.add_child(body)
-	else:
-		mesh.position = at
-		mesh.visibility_range_end = 105
-		district.add_child(mesh)
+		hit.position = at
+		solids(at).add_child(hit)
+	else: mesh.visibility_range_end = 105
+	district.add_child(mesh)
 	return mesh
+
+# One body per block holds all its boxes: the engine stops at 10240 bodies.
+func solids(at: Vector3):
+	var key = "Solid_%d_%d" % [roundi(at.x/48),roundi(at.z/48)]
+	var body = district.get_node_or_null(key)
+	if !body:
+		body = StaticBody3D.new()
+		body.name = key
+		district.add_child(body)
+	return body
 
 func piece(key: String, at: Vector3, yaw := 0.0):
 	var path = PIECES + key + ".tscn" if !key.begins_with("res://") else key
@@ -548,17 +560,7 @@ func paths(world, i, p):
 	for v in [Vector3(-17,0,-17),Vector3(17,0,-17),Vector3(17,0,17),Vector3(-17,0,17),Vector3(-17,0,-17)]:
 		path.curve.add_point(p+v+Vector3.UP*0.08)
 	world.get_node("NpcRoutes/Walks").add_child(path)
-	if i%2 or (i/6)%2: return
-	var lane = MavsTrafficPath.new()
-	lane.name = "SouthLoop%d" % i
-	lane.vehicle_count = 3
-	lane.cruise_speed = 9
-	lane.curve = Curve3D.new()
-	var mid = p+Vector3(24,-0.09,24)
-	for j in 13:
-		var v = [Vector3(-46,0,-39),Vector3(-46,0,0),Vector3(-46,0,39)][j%3]
-		lane.curve.add_point(mid+v.rotated(Vector3.UP,PI/2*floori(j/3.0)))
-	world.get_node("VehicleRoutes/Lanes").add_child(lane)
+	traffic.place(world, i, p)
 
 
 func venue(shop, p):
