@@ -17,6 +17,7 @@ Head past the southeast gas station and through the arch, or take the free shutt
 | ![Canal Heights lobby](footage/tower.gif) | ![Inside a flat](footage/flat.gif) |
 | ![Last Stop cafe](footage/shop.gif) | ![Block party](footage/party.gif) |
 | ![Street market](footage/market.gif) | ![Cinders Court](footage/cinders.gif) |
+| ![A street at night](footage/street.gif) | ![Canal Walk](footage/canal.gif) |
 
 ## Get it
 
@@ -52,7 +53,7 @@ The district adds 48 blocks on a 308 × 400 metre street grid with sidewalks, tr
 
 ## Co-op
 
-Everyone needs the same version. Tested with two players on one PC: both build the same district, and the second player bought coffee and rode the elevator. Joining over the internet is untested. A joining player sees the buildings fill in during the first few seconds.
+Everyone needs the same version. Tested with two players on one PC: both build the same district, and the second player bought coffee, finished a delivery and rode the elevator. Joining over the internet is untested. A joining player sees the buildings fill in during the first few seconds.
 
 ## Performance
 

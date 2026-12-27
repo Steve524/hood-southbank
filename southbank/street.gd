@@ -70,6 +70,7 @@ func setup(main):
 func place():
 	glows.clear()
 	dark = -1
+	last = ""
 	for i in 48:
 		await dress(i,city.center(i))
 		if !is_instance_valid(city.district): return
@@ -326,7 +327,6 @@ func lamp(at, yaw):
 
 # The last road is for walking: planters and posts keep cars out.
 func promenade():
-	dice.seed = 90210
 	city.box(Vector3(1,0.02,609.1),Vector3(304,0.04,12.9),"dt_sidewalk",false).visibility_range_end = 0
 	for x in range(-151,154,2):
 		city.box(Vector3(x,0.05,604.0),Vector3(1.0,0.02,0.3),"dt_kerb",false)
@@ -465,7 +465,7 @@ func glow(at, tone, energy, reach):
 	n.distance_fade_enabled = true
 	n.distance_fade_begin = 55
 	n.distance_fade_length = 15
-	n.visible = false
+	n.visible = dark==1 # a joining player builds these after dusk was handled
 	city.district.add_child(n)
 	glows.append(n)
 
