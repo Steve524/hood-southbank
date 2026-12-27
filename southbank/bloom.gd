@@ -47,7 +47,6 @@ func place(world, p):
 	city.box(p+Vector3(0,1.7,8),Vector3(10,3.4,0.3),"292132")
 	board = city.sign_at(p+Vector3(0,2.35,7.8),"NIGHT BLOOM  /  $120 PER PLOT\nTEND AT 45s OR WAIT 90s   >   NIGHT OWL","e6b5ff",0.007)
 	city.piece("ShopProps/PrepTable",p+Vector3(0,0,6))
-	city.interact(p+Vector3(0,1.25,5.55),"Night Bloom","Plant $120 / tend / harvest",work)
 	update_flowers()
 
 func _process(delta):

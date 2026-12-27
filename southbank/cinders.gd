@@ -18,19 +18,6 @@ func setup(hood, mod):
 			"description":"Cinders freight. Follow the delivery route posted at Cinders Court.",
 			"max_stack":1,"buy_price":0},mod.id)
 
-func station(key, at):
-	var city = get_parent()
-	match key:
-		"dispatch":
-			city.interact(at,"Red Line","Take manifest",dispatch)
-			return "01    /    PICK UP  >  THE PRESS"
-		"print":
-			city.interact(at,"The Press","Stamp manifest",stamp)
-			return "02    /    STAMP  >  WEST FREIGHT"
-		_:
-			city.interact(at,"West Freight","Collect parcel",collect)
-			return "03    /    RETURN TO CINDERS COURT"
-
 func place(world, p):
 	var city = get_parent()
 	var red = "b22829"
@@ -52,7 +39,6 @@ func place(world, p):
 	city.sign_at(p+Vector3(0,2.1,6.85),"RED LINE   >   THE PRESS   >   WEST FREIGHT\nRETURN HERE FOR CASH + RESPECT","ffcb96",0.006)
 	city.piece("ShopProps/PrepTable",p+Vector3(0,0,4))
 	city.box(p+Vector3(0,1.5,4),Vector3(0.7,0.4,0.5),red)
-	city.interact(p+Vector3(0,1.3,3.5),"Cinders Court","Turn in parcel",deliver)
 	city.box(p+Vector3(-5,1,-7),Vector3(2,2,0.3),"261d20")
 	city.sign_at(p+Vector3(-5,1.45,-7.17),"LEDGER","ffcb96",0.006)
 	city.interact(p+Vector3(-5,1.25,-7.4),"Crew ledger","Check standing",ledger)

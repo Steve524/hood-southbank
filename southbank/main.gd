@@ -37,13 +37,24 @@ var stops := {}
 var bloom
 var cinders
 var circuit
+var towers
+var people
+var folder := ""
+var ticks := 0
+var paced := false
 
 func _mod_init(hood, mod):
 	api = hood
+	folder = mod.dir
 	bloom = load("res://mods/southbank/bloom.gd").new()
 	cinders = load("res://mods/southbank/cinders.gd").new()
 	circuit = load("res://mods/southbank/circuit.gd").new()
 	add_child(circuit)
+	towers = load("res://mods/southbank/towers.gd").new()
+	people = load("res://mods/southbank/people.gd").new()
+	for part in [towers, people]:
+		add_child(part)
+		part.setup(self)
 	for part in [bloom, cinders]:
 		add_child(part)
 		part.setup(hood, mod)
@@ -52,6 +63,11 @@ func _mod_init(hood, mod):
 	stops["Canal Sprint"] = Vector3(1,0,292)
 	stops["Cinders Court"] = center(16)
 	stops["Night Bloom garden"] = center(20)
+	stops["Canal Heights"] = center(27) + Vector3(0,0,20)
+	stops["The Foundry Lofts"] = center(14) + Vector3(0,0,-16)
+	stops["Block party"] = center(7)
+	stops["Ball court"] = center(18)
+	stops["Street market"] = center(32)
 	for shop in SHOPS:
 		stops[shop[1]] = center(shop[0]) + Vector3(0,0,-14)
 	hood.phone.add_app({"id":"southbank", "label":"Southbank", "glyph":&"map", "build":guide}, mod.id)
@@ -83,6 +99,11 @@ func build(world):
 	if !rig or !world.has_node("City/Fences/Fence_brick_wall40") or rig.bounds_max.y > 215:
 		api.log_error("Southbank needs the original downtown map.", "southbank")
 		return
+	# A joining player gets the ground and the routes now, and the buildings a
+	# piece per frame once their body has arrived: more load during the join
+	# holds up the host's messages until the game gives up. The host builds in
+	# one go, because its walking map is read two seconds from now.
+	paced = !NetUtil.is_server(self)
 	district = Node3D.new()
 	district.name = "Southbank"
 	world.add_child(district)
@@ -94,23 +115,75 @@ func build(world):
 		if wall: wall.queue_free()
 	var skyline = world.get_node_or_null("City/Buildings/Skyline_Tower2")
 	if skyline: skyline.hide()
+	ticks = 0
+	people.clear(world)
 	streets()
 	circuit.place()
+	for i in 48: paths(world, i, center(i))
+	while paced and is_instance_valid(district) and !api.player(): await get_tree().process_frame
+	if !is_instance_valid(district): return
 	for i in 48:
 		var p = center(i)
-		block(i, p)
-		paths(world, i, p)
-	for shop in SHOPS: venue(shop, center(shop[0]))
+		await block(i, p)
+		await pace()
+		if !is_instance_valid(district): return
+	for shop in SHOPS:
+		venue(shop, center(shop[0]))
+		await pace()
+		if !is_instance_valid(district): return
 	bloom.place(district, center(20))
 	cinders.place(district, center(16))
+	people.post(&"sb_boss",center(16)+Vector3(0,0.1,5.2),PI)
+	people.crowd(center(16)+Vector3(-6,0.1,0),4,1.6,0.0,true)
+	people.crowd(center(16)+Vector3(6,0.1,1),3,1.3,0.0,true)
+	people.post(&"sb_garden",center(20)+Vector3(0,0.1,7.1),PI)
+	people.crowd(center(20)+Vector3(0,0.1,-7),3,1.2)
+	people.post(&"sb_racer",Vector3(9,0.1,291),PI/2)
+	people.crowd(Vector3(10.5,0.1,295),4,1.5)
+	people.crowd(STOP+Vector3(3,0,2),3,1.0)
+	for s in [-1,1]:
+		picture("billboard_%d" % (1 if s<0 else 2),Vector3(146+s*11,6.4,221),Vector2(7,3.5),0.0)
 	shuttle(HOME, STOP + Vector3(-2,0.15,0), "SOUTHBANK")
 	shuttle(STOP, HOME + Vector3(-2,0.15,0), "OLD TOWN")
-	api.log_info("Southbank ready / 48 blocks", "southbank")
+	towers.list_penthouse()
+	api.log_info("Southbank ready / 48 blocks / %d staff / built %s" % [people.posts.size(),"paced" if paced else "at once"], "southbank")
+
+func pace():
+	if paced: await get_tree().process_frame
+
+# Runs in build order, so both co-op peers give every piece the same name.
+func tick() -> int:
+	ticks += 1
+	return ticks
 
 func material(key: String):
 	if !mats.has(key):
 		if key.begins_with("dt_"):
 			mats[key] = load("res://resources/world/downtown/" + key + ".tres")
+		elif key=="grass":
+			var dice = RandomNumberGenerator.new()
+			dice.seed = 7
+			var img = Image.create(64,64,true,Image.FORMAT_RGB8)
+			for x in 64:
+				for y in 64:
+					var tone = Color("4a5f38").lerp(Color("2f4326"),dice.randf())
+					if dice.randf()<0.08: tone = Color("6d6a42")
+					img.set_pixel(x,y,tone)
+			img.generate_mipmaps()
+			var lawn = StandardMaterial3D.new()
+			lawn.albedo_texture = ImageTexture.create_from_image(img)
+			lawn.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+			lawn.uv1_triplanar = true
+			lawn.uv1_world_triplanar = true
+			lawn.uv1_scale = Vector3.ONE*0.25
+			mats[key] = lawn
+		elif key.begins_with("kit_"):
+			# The apartment kit's floors and walls, tiled by world position.
+			var kit = load("res://assets/Furniture/ApartmentFurniturePSX/geometry/Materials/"+key.trim_prefix("kit_")+".tres").duplicate()
+			kit.uv1_triplanar = true
+			kit.uv1_world_triplanar = true
+			kit.uv1_scale = Vector3.ONE*0.5
+			mats[key] = kit
 		else:
 			var mat = StandardMaterial3D.new()
 			mat.albedo_color = Color(key)
@@ -144,10 +217,61 @@ func piece(key: String, at: Vector3, yaw := 0.0):
 	var n = scenes[path].instantiate()
 	n.position = at
 	n.rotation.y = yaw
+	n.name = "%s_%d" % [path.get_file().get_basename(),tick()]
 	district.add_child(n)
 	return n
 
-func sign_at(at, words, color, pixels := 0.012, yaw := PI):
+# A model from assets/models, solid unless told otherwise.
+func prop(key, at, yaw := 0.0, parent = null, solid := true):
+	var path = folder.path_join("assets/models/%s.glb" % key)
+	if !scenes.has(path):
+		scenes[path] = api.assets.scene(path) if FileAccess.file_exists(path) else null
+	if scenes[path]==null: return null
+	var n = scenes[path].instantiate()
+	n.name = "%s_%d" % [key,tick()]
+	n.position = at
+	n.rotation.y = yaw
+	(parent if parent else district).add_child(n)
+	var size = AABB()
+	for m in n.find_children("*","MeshInstance3D",true,false):
+		m.visibility_range_end = 90
+		size = size.merge(n.global_transform.affine_inverse()*m.global_transform*m.get_aabb())
+	if solid:
+		var body = StaticBody3D.new()
+		var hit = CollisionShape3D.new()
+		hit.shape = BoxShape3D.new()
+		hit.shape.size = size.size
+		body.position = size.get_center()
+		body.add_child(hit)
+		n.add_child(body)
+	return n
+
+func picture(key, at, size: Vector2, yaw := 0.0, parent = null):
+	var path = folder.path_join("assets/textures/%s.png" % key)
+	if !mats.has(path):
+		mats[path] = null
+		if FileAccess.file_exists(path):
+			var mat = StandardMaterial3D.new()
+			mat.albedo_texture = api.assets.texture(path,"","",true)
+			mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+			if not key.begins_with("mural") and not key.begins_with("poster"):
+				mat.emission_enabled = true
+				mat.emission_texture = mat.albedo_texture
+				mat.emission_energy_multiplier = 0.45
+			mats[path] = mat
+	if mats[path]==null: return null
+	var n = MeshInstance3D.new()
+	n.mesh = QuadMesh.new()
+	n.mesh.size = size
+	n.material_override = mats[path]
+	n.position = at
+	n.rotation.y = yaw
+	n.visibility_range_end = 120
+	(parent if parent else district).add_child(n)
+	return n
+
+func sign_at(at, words, color, pixels := 0.012, yaw := PI, parent = null):
 	var label = Label3D.new()
 	label.text = words
 	label.position = at
@@ -157,22 +281,22 @@ func sign_at(at, words, color, pixels := 0.012, yaw := PI):
 	label.pixel_size = pixels
 	label.rotation.y = yaw
 	label.visibility_range_end = 115
-	district.add_child(label)
+	(parent if parent else district).add_child(label)
 	return label
 
-func interact(at, title, verb, callback):
+func interact(at, title, verb, callback, size := Vector3(1.5,1.6,1.3), parent = null):
 	var area = Interactable.new()
-	area.name = "Stop_" + str(district.get_child_count())
+	area.name = "Stop_%d" % tick()
 	area.display_name = title
 	area.verb = verb
 	area.position = at
 	area.punch_on_interact = false
 	var shape = CollisionShape3D.new()
 	shape.shape = BoxShape3D.new()
-	shape.shape.size = Vector3(1.5,1.6,1.3)
+	shape.shape.size = size
 	area.add_child(shape)
 	area.interacted.connect(callback)
-	district.add_child(area)
+	(parent if parent else district).add_child(area)
 	return area
 
 func shuttle(p, dest, title):
@@ -239,54 +363,162 @@ func block(i, p):
 		piece("ShopProps/UrbanTree",p+Vector3(-14*s,0,15*s))
 		piece("Props/TrashBin",p+Vector3(-12*s,0,15*s))
 	if i==16 or i==20:
-		piece("Buildings/Building01",p+Vector3(5,0,11.5),PI)
+		home("building_01",p+Vector3(5,0,10.2),PI)
 		return
 	if shop:
-		piece("Buildings/Building02",p+Vector3(10,0,6),PI)
+		if i in [5,12,21,29,42]: home("building_02",p+Vector3(10,0,6),PI)
+		else: piece("Buildings/Building02",p+Vector3(10,0,6),PI)
 		for s in [-1,1]:
 			piece("Props/TrashBag",p+Vector3(s*12,0,6))
 			piece("ShopProps/UrbanTree",p+Vector3(s*13,0,-4))
+		picture("mural_%d" % (1+i%4),p+Vector3(0,2.05,0.32),Vector2(8,4))
+		people.crowd(p+Vector3(-13,0.1,-14.5),2,0.9)
 		return
 	match kind:
-		"b","w":
-			for s in [-1,1]:
-				tower("BrickWalkup_navy" if i%2 else "BrickWalkup",p+Vector3(8.7*s,0,13*s),0.0 if s>0 else PI)
-				piece("Props/TrashBag",p+Vector3(-13*s,0,5*s))
+		"b":
+			tower("BrickWalkup_navy" if i%2 else "BrickWalkup",p+Vector3(-7.4,0,13),0.0)
+			home("midtown/buildings/midtown_apartments",p+Vector3(2.5,0,13),0.0)
+			piece("res://scenes/world/neighborhood/corners/corner_smoke_spot.tscn",p+Vector3(-6,0,-9),PI)
+			yard(p+Vector3(0,0,-9),i)
+			people.crowd(p+Vector3(5,0.1,15.6),2,0.9)
+		"w":
+			home("midtown/buildings/midtown_walkup",p+Vector3(-10.5,0,14),0.0)
+			yard(p+Vector3(0,0,-9),i)
+			people.crowd(p+Vector3(-1,0.1,16.2),3,1.0)
 		"d": tower("DeckBlock_dock" if i>30 else "DeckBlock",p+Vector3(0,0,12),0.0)
-		"l": tower("CastIronLoft_green" if i%2 else "CastIronLoft_cream",p+Vector3(0,0,-12),PI)
-		"t": tower("DecoTower_120" if i%2 else "OfficeSlab_70",p+Vector3(0,0,16))
-		"p","g":
-			box(p,Vector3(27,0.08,27),"486343",false)
-			for x in [-10,0,10]:
-				for z in [-10,10]:
-					piece("ShopProps/UrbanTree",p+Vector3(x,0,z))
-					box(p+Vector3(x,0.25,z*0.78),Vector3(3,0.5,0.65),"dt_kerb")
-			if kind=="p":
-				for s in [-1,1]:
-					box(p+Vector3(5*s,0.35,0),Vector3(1.6,0.7,8),"dt_kerb")
-				box(p+Vector3(0,0.18,0),Vector3(8.4,0.36,8),"348593")
+		"l":
+			if i in [14,44]:
+				var key = "Foundry" if i==14 else "FoundrySouth"
+				await towers.raise(key,{"scene":"CastIronLoft/CastIronLoft_"+("green" if i==14 else "cream"),"at":p+Vector3(0,0,-12),"yaw":PI,
+					"half":12.0,"front":0.0,"depth":24.0,"floors":4,"sign":"tower_foundry","stone":"4b2a25","tint":Color(0.94,0.9,0.86),"pent":0})
+				people.post(&"sb_super",p+Vector3(-7.4,0.15,-5),PI/2)
+				people.crowd(p+Vector3(3,0.12,-6.5),2,0.9)
+				people.crowd(p+Vector3(8,0.1,-15),3,1.1)
 			else:
-				for s in [-1,1]:
-					piece("ShopProps/CafeTable",p+Vector3(6*s,0,0))
+				tower("CastIronLoft_green" if i%2 else "CastIronLoft_cream",p+Vector3(0,0,-12),PI)
+				people.crowd(p+Vector3(4,0.1,-15),2,0.9)
+		"t":
+			await towers.raise("CanalHeights",{"scene":"DecoTower/DecoTower_120","at":p+Vector3(0,0,16),"yaw":0.0,
+				"half":16.25,"front":-1.5,"depth":31.0,"floors":5,"sign":"tower_canal_heights","stone":"3a3f42","tint":Color.WHITE,"pent":46.0,"pent_front":-2.5})
+			people.post(&"sb_concierge",p+Vector3(7.4,0.15,7.5),PI/2)
+			people.crowd(p+Vector3(-5,0.12,8),3,1.1)
+			people.crowd(p+Vector3(9,0.1,17.2),2,0.9)
+		"p","g": park(i,p)
 		"m","h":
+			piece("Buildings/Building04",p+Vector3(-15,0,-1),0.0)
+			home("building_04",p+Vector3(15,0,1),PI)
 			for s in [-1,1]:
-				piece("Buildings/Building04",p+Vector3(-15*s,0,-s),0.0 if s>0 else PI)
 				for j in 4:
 					var at = p+Vector3(s*(4+j*2.3),0,-s*8)
+					if s>0: continue
 					piece("Props/Pallet",at)
 					piece("Props/Box01",at+Vector3.UP*0.2)
+			yard(p+Vector3(9,0,-9),i)
 		_:
 			tower("StackedTenements_teal",p+Vector3(0,0,14))
-			piece("Buildings/Building01",p+Vector3(5,0,-15),PI)
+			home("building_01",p+Vector3(5,0,-15),PI)
+			people.crowd(p+Vector3(-9,0.1,-14),3,1.2)
+
+# A furnished building from the game: stairs, flats, tenants and all.
+func home(key, at, yaw):
+	var path = "res://scenes/world/"+key+".tscn" if key.contains("/") else "res://scenes/world/buildings/"+key+".tscn"
+	return piece(path,at,yaw)
+
+const CORNERS := ["corner_card_table","corner_brick_lounge","corner_liquor_patio","corner_homeless_nook","corner_junk_yard"]
+func corner(key, at, yaw := 0.0):
+	var n = piece("res://scenes/world/neighborhood/corners/"+key+".tscn",at,yaw)
+	# Its own people were saved in the scene; ours stream in with the players.
+	for c in n.get_children():
+		if c is Npc or c is NpcGroupPoint: c.free()
+	return n
+
+func yard(p, i):
+	var key = CORNERS[(i*7)%CORNERS.size()]
+	corner(key,p+Vector3(-3,0,-2.5),0.0)
+	if key=="corner_homeless_nook": people.post(&"homeless",p+Vector3(-3,0.1,2.2),0.0)
+	else: people.crowd(p+Vector3(-3,0.1,3),3,1.4)
+	picture("poster_%d" % (1+i%4),p+Vector3(6,1.6,3),Vector2(0.9,1.35))
+
+func park(i, p):
+	box(p,Vector3(27,0.08,27),"grass" if i not in [18,32] else "dt_pave",false)
+	for x in [-12,12]:
+		for z in [-12,12]: piece("ShopProps/UrbanTree",p+Vector3(x,0,z))
+	match i:
+		7: # Block party
+			prop("dj_booth",p+Vector3(0,0.05,8),PI)
+			people.post(&"sb_dj",p+Vector3(0,0.1,9.4),0.0)
+			box(p+Vector3(0,2.2,11.2),Vector3(10,4.4,0.35),"dt_kerb")
+			picture("mural_3",p+Vector3(0,2.3,11),Vector2(8.4,4.1),PI)
+			for s in [-1,1]:
+				prop("picnic_table",p+Vector3(9*s,0.05,2),PI/2)
+				people.crowd(p+Vector3(3.2*s,0.1,2.5),4,1.6)
+				people.crowd(p+Vector3(6.6*s,0.1,-3.5),3,1.2)
+			prop("food_cart",p+Vector3(-7,0.05,-9),PI)
+			people.post(&"sb_cart",p+Vector3(-7,0.1,-7.9),PI)
+			people.crowd(p+Vector3(1,0.1,-6),4,1.0,7.0)
+			for z in [-2,5]: # String lights
+				for side in [-1,1]: box(p+Vector3(11*side,1.9,z),Vector3(0.14,3.8,0.14),INK)
+				box(p+Vector3(0,3.72,z),Vector3(22,0.03,0.03),INK,false)
+				for x in range(-10,11,2): box(p+Vector3(x,3.6,z),Vector3(0.16,0.2,0.16),"ffd27a" if x%4 else "ff6f61",false)
+			radio(p+Vector3(1.9,0.9,8))
+		18: # Ball court
+			box(p+Vector3(0,0.05,0),Vector3(15,0.03,24),"7d4636",false)
+			for z in [-11.9,0,11.9]: box(p+Vector3(0,0.075,z),Vector3(15,0.012,0.12),"efe7d2",false)
+			for x in [-7.4,7.4]: box(p+Vector3(x,0.075,0),Vector3(0.12,0.012,24),"efe7d2",false)
+			for s in [-1,1]:
+				prop("basketball_hoop",p+Vector3(0,0.05,12.3*s),PI if s>0 else 0.0,null,false)
+				prop("park_bench",p+Vector3(10*s,0.05,0),-PI/2*s)
+				people.crowd(p+Vector3(9*s,0.1,5),3,1.1)
+			people.crowd(p+Vector3(0,0.1,-3),5,1.0,6.0)
+			box(p+Vector3(-13.2,2.2,0),Vector3(0.35,4.4,10),"dt_kerb")
+			picture("mural_4",p+Vector3(-12.99,2.3,0),Vector2(8.4,4.1),PI/2)
+			radio(p+Vector3(10,0.95,1.2))
+		32: # Street market
+			for s in [-1,1]:
+				for z in [-7,0,7]: prop("market_stall",p+Vector3(8*s,0.05,z),-PI/2*s)
+				people.crowd(p+Vector3(4.3*s,0.1,4),3,1.1)
+				people.crowd(p+Vector3(4.6*s,0.1,-6),2,0.8)
+				people.post(&"sb_fruit",p+Vector3(9.3*s,0.1,0),PI/2*s)
+			prop("food_cart",p+Vector3(0,0.05,9),PI)
+			people.post(&"sb_cart",p+Vector3(0,0.1,10.1),0.0)
+			people.crowd(p,5,1.0,8.0)
+		8: # Street bar
+			corner("corner_street_bar",p+Vector3(0,0,-9))
+			people.post(&"sb_bar",p+Vector3(0,0.1,-7),PI)
+			corner("corner_card_table",p+Vector3(0,0,12),PI)
+			people.crowd(p+Vector3(-3,0.1,0),4,1.5)
+			people.crowd(p+Vector3(4,0.1,0),3,1.2)
+			people.crowd(p+Vector3(0,0.1,7),3,1.6)
+		22: # Camp under the trees
+			corner("corner_homeless_camp",p+Vector3(-5,0,-9))
+			corner("corner_junk_pile",p+Vector3(4,0,11),PI)
+			people.post(&"homeless",p+Vector3(-5,0.1,-3.4),0.0)
+			people.post(&"homeless",p+Vector3(-1.5,0.1,-4),0.5)
+			people.crowd(p+Vector3(5,0.1,2),3,1.3)
+		_: # Fountain park
+			box(p+Vector3(0,0.18,0),Vector3(8.4,0.36,8),"348593")
+			for s in [-1,1]:
+				box(p+Vector3(4.4*s,0.35,0),Vector3(0.5,0.7,8.8),"dt_kerb")
+				box(p+Vector3(0,0.35,4.2*s),Vector3(8.8,0.7,0.5),"dt_kerb")
+				prop("park_bench",p+Vector3(8.5*s,0.05,0),-PI/2*s)
+				prop("picnic_table",p+Vector3(9*s,0.05,8*s))
+				people.crowd(p+Vector3(6.8*s,0.1,-5),3,1.2)
+			people.crowd(p+Vector3(0,0.1,8),4,1.0,7.0)
+
+func radio(at):
+	var n = piece("res://scenes/props/shop_radio.tscn",at)
+	return n
 
 func paths(world, i, p):
 	var path = NpcPath.new()
 	path.name = "SouthWalk%d" % i
 	path.curve = Curve3D.new()
-	path.npc_count = 2
+	path.npc_count = 3
+	path.activate_range = 55
+	path.cull_range = 45
 	if i in [10,16] and GangCatalog.has_gang(CREW):
 		path.gang_faction = CREW
-		path.mafia_chance = 0.35
+		path.mafia_chance = 0.5
 		path.archetype = &"mafia"
 	for v in [Vector3(-17,0,-17),Vector3(17,0,-17),Vector3(17,0,17),Vector3(-17,0,17),Vector3(-17,0,-17)]:
 		path.curve.add_point(p+v+Vector3.UP*0.08)
@@ -324,15 +556,23 @@ func venue(shop, p):
 	elif stock=="bloom":
 		for s in [-1,1]:
 			box(q+Vector3(s*8.4,3.1,-6.6),Vector3(0.25,6.2,0.25),accent)
-			sign_at(q+Vector3(s*8.4,5.3,-6.8),"ÃƒÂ¢Ã‹Å“Ã¢â‚¬Â¦","dbb0ff",0.028)
+			sign_at(q+Vector3(s*8.4,5.3,-6.8),"*",
+				"dbb0ff",0.028)
 	else:
 		for s in [-1,1]:
 			piece("ShopProps/CafeTable",q+Vector3(s*5,0,-8.4))
 	box(q+Vector3(0,2,6),Vector3(17,4,0.3),"dt_kerb")
+	# Finished inside: a floor, papered or tiled walls and a ceiling.
+	var look = {"soda_can":["floorWood","wallWood"],"bloom":["floorWood","wallWallpaper2"],"depot":["floorStone","wallBrick"],"dispatch":["floorStone","wallBrick"],"print":["floorStone","wallBrick"]}.get(stock,["floorTiles","wallTiles"])
+	box(q+Vector3(0,0.03,0),Vector3(16.4,0.06,11.8),"kit_"+look[0],false)
+	box(q+Vector3(0,2,5.82),Vector3(16.4,4,0.04),"kit_"+look[1],false)
+	for s in [-1,1]: box(q+Vector3(8.18*s,2,0),Vector3(0.04,4,11.8),"kit_"+look[1],false)
+	box(q+Vector3(0,3.985,0),Vector3(16.4,0.03,11.8),"kit_ceilingPlaster",false)
 	box(q+Vector3(0,3.75,-6.25),Vector3(17,1.35,0.42),accent)
 	if shop[0] not in [1,29,31]:
 		box(q+Vector3(0,3.05,-6.8),Vector3(17,0.16,1.65),INK)
-	sign_at(q+Vector3(0,3.77,-6.48),title,"fff6e2",0.013)
+	if !picture("sign_"+title.to_lower().replace(" ","_"),q+Vector3(0,3.77,-6.49),Vector2(13.4,1.26),PI):
+		sign_at(q+Vector3(0,3.77,-6.48),title,"fff6e2",0.013)
 	for s in [-1,1]:
 		box(q+Vector3(8.35*s,2,0),Vector3(0.3,4,12),"dt_kerb")
 		box(q+Vector3(5*s,0.52,-6),Vector3(6.8,1.04,0.3),INK)
@@ -367,21 +607,27 @@ func venue(shop, p):
 	box(q+Vector3(1.8,1.39,2.19),Vector3(0.4,0.09,0.04),"8ebd91",false)
 	box(q+Vector3(0,1.12,2.5),Vector3(6.2,0.1,1.15),INK)
 	piece("Props/Box01" if freight else "ShopProps/SodaMachine",q+Vector3(-2,1.18,2.5),PI)
-	var at = q+Vector3(0,1.3,1.9)
-	var message = ""
-	match stock:
-		"bloom":
-			message = "NIGHT BLOOM   /   CASH BUYER"
-			interact(at,title,"Sell Night Bloom",bloom.sell)
-		"dispatch","depot","print":
-			message = cinders.station(stock, at)
-		_:
-			message = stock.to_upper().replace("_"," ")+"    $"+str(shop[4])
-			interact(at,title,"Buy "+message,buy.bind(StringName(stock),shop[4]))
-	sign_at(q+Vector3(0,2.4,5.8),message,"fff3bf",0.007)
+	# Someone behind the counter, customers in front of it.
+	var staff = STAFF[title]
+	people.post(staff[0],q+Vector3(0,0.12,4.0),PI)
+	if !picture("menu_"+title.to_lower().replace(" ","_"),q+Vector3(0,2.75,5.78),Vector2(3.6,1.8),PI):
+		sign_at(q+Vector3(0,2.6,5.8),staff[1],"fff3bf",0.007)
+	if staff[2]!="": prop(staff[2],q+Vector3(-4.2 if staff[2]!="espresso_bar" else 1.0,0.0 if staff[2]!="espresso_bar" else 1.17,4.9 if staff[2]!="espresso_bar" else 2.5),PI)
+	if stock=="soda_can":
+		for x in [-7.6,-6.7]: prop("arcade_cabinet",q+Vector3(x,0,-4.6+(x+7.6)*0.1),0.0)
+	people.crowd(q+Vector3(2.4,0.12,-1.2),2,0.8)
+	if !freight: people.crowd(q+Vector3(-2.4,0.12,-2.6),2,0.8)
+	else: people.crowd(q+Vector3(-2.6,0.12,-2.6),2,0.8,0.0,stock=="dispatch")
 
-func buy(player, id, price):
-	if api.autoload("GameState").try_spend(price,player):
-		WorldRuntime.give_or_drop(player,id,1)
-	else:
-		player._toast_owner("You need $%d cash." % price,UIManager.ToastKind.WARN)
+const STAFF := {
+	"LAST STOP":[&"sb_cafe","COFFEE","espresso_bar"], "FAT SLICE":[&"sb_pizza","PIZZA","pizza_oven"],
+	"RED LINE":[&"sb_dispatch","01  /  PICK UP  >  THE PRESS",""], "BLUE HOUR":[&"sb_bar","BAR",""],
+	"NIGHT OWL":[&"sb_florist","FLOWERS  /  CASH",""], "STACKS":[&"sb_burger","BURGERS","grill"],
+	"SUGAR RUSH":[&"sb_donut","DOUGHNUTS","display_case"], "THE PRESS":[&"sb_press","02  /  STAMP  >  WEST FREIGHT","printing_press"],
+	"WEST FREIGHT":[&"sb_freight","03  /  RETURN TO CINDERS COURT",""], "PIER NINE":[&"sb_pier","COLD CATCH","fish_counter"],
+}
+
+func buy(player, id, price) -> bool:
+	if !api.autoload("GameState").try_spend(price,player): return false
+	WorldRuntime.give_or_drop(player,id,1)
+	return true
