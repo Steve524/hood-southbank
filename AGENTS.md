@@ -5,6 +5,7 @@ A map expansion for HOOD (Steam app 5165390, Godot 4.7, by AOZ). User-facing doc
 ## Layout
 
 - `southbank/main.gd`: the district. Block plan (`BLOCKS`), shops, parks, roads, phone app, helpers.
+- `southbank/street.gd`: shopfront houses, parked cars, kerb furniture, night lights, the canal walk. `traffic.gd`: moving cars. `air.gd`: no fog indoors.
 - `southbank/towers.gd`: walk-in towers, flats, elevators, the penthouse.
 - `southbank/people.gd`: staff posts and talk menus, crowds. `crew_group.gd`: Cinders on a corner.
 - `southbank/cinders.gd`, `bloom.gd`, `circuit.gd`: delivery run, Night Bloom, street race.
@@ -20,6 +21,7 @@ A map expansion for HOOD (Steam app 5165390, Godot 4.7, by AOZ). User-facing doc
 - A joining player builds only ground and routes until their body has arrived. Heavy work before that breaks joining.
 - `yaw` 0 looks north (-Z), PI/2 west, PI south. Staff must face their customers.
 - Leave 1.5 m of clear floor inside a door: furniture boxes are grown before the walking map is baked.
+- The engine stops at 10,240 physics bodies and the city is close. Use `box()` or `solids()`, which share one body per block, not a body per prop.
 - Tower meshes have two-sided walls. A view from inside needs an opening cut in `cut()`.
 - Use the game's own furnished buildings, props and NPCs before making new ones. Never commit game files.
 

@@ -2,7 +2,7 @@
   "id": "southbank",
   "name": "Southbank",
   "author": "Steven",
-  "version": "2.0.1",
+  "version": "2.1.0",
   "description": "A second district south of town: towers you can walk into, flats to rob or buy, shops with real owners, the Cinders crew, Night Bloom and street races. Open Southbank on your phone for directions.",
   "entry": "main.gd",
   "kind": "gameplay",

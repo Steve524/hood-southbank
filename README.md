@@ -36,8 +36,8 @@ The district adds 48 blocks on a 308 × 400 metre street grid with sidewalks, tr
 
 | Destination | What to do |
 | --- | --- |
-| Canal Heights | Walk into the lobby, talk to Mr. Albright, then take the stairs or the elevator. Five floors with four flats each, and a penthouse on top. |
-| The Foundry Lofts | Two loft buildings with a lobby, four floors and sixteen flats each. |
+| Canal Heights | Walk into the lobby, talk to Mr. Albright, then take the stairs or the elevator. Five floors with two big flats each, and a penthouse on top. |
+| The Foundry Lofts | Two loft buildings with a lobby, four floors and eight flats each. |
 | Flats | One flat on every tower floor is unlocked and empty. The others are locked, and people live in some of them. Tenants sleep, sit, and call the police or fight if you break in. |
 | Penthouse | $48,000 from the family bank, from Mr. Albright or the planner's REAL ESTATE page, once the story opens real estate. Buying it clears the furniture so you can decorate. |
 | Other buildings | 26 smaller buildings use HOOD's own furnished interiors, with stairs, flats and tenants. |
@@ -46,6 +46,7 @@ The district adds 48 blocks on a 308 × 400 metre street grid with sidewalks, tr
 | Cinders Court | Each delivery pays $225 and adds 125 crew respect. At 500 respect, the next run pays $325. Harming the crew costs standing. |
 | Night Bloom garden | Moss sells a plot for $120. Tend after 45 seconds and harvest, or wait 90 seconds. A reloaded claim starts its timer when you return. |
 | Night Owl | Violet buys Night Bloom for $210, or $260 with 500 Cinders respect. Police can confiscate it. |
+| Canal Walk | The last street by the water is for walking: food carts, stalls, benches and lights along the railing. |
 | Block party, ball court, street market, street bar | Crowds, a DJ, food carts and fruit stalls. |
 | Canal Sprint | Drive south under START and follow the numbered gates. Under 115 seconds pays $150, under 85 pays $240. Getting out ends the run. |
 
