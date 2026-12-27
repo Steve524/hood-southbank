@@ -33,6 +33,12 @@ The mod builds the same district, interaction count, pedestrian paths and traffi
 
 These clear 1280 × 720 MP4 clips were recorded from a fresh local co-op session in daylight.
 
+<video controls width="960" preload="metadata">
+  <source src="https://raw.githubusercontent.com/Steve524/hood-southbank/main/footage/southbank-walkthrough-clear.mp4" type="video/mp4">
+</video>
+
+[Open the full walkthrough video](footage/southbank-walkthrough-clear.mp4)
+
 - [Getting to Southbank from Old Town](footage/southbank-getting-there-clear.mp4)
 - [Southbank flyover](footage/southbank-flyover-clear.mp4)
 - [Enterable Last Stop cafe](footage/southbank-last-stop-clear.mp4)
