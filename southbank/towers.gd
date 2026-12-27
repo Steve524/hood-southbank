@@ -23,20 +23,20 @@ const LOBBY := """
 + + + + + + +
  l l l l l l
 +.+.+.+.+.+.+"""
-# Four flats round a stair hall. Capitals are the mirrored flat next door.
+# Two flats off a stair hall. Capitals are the mirrored flat next door.
 const FLOOR := """
 +W+ + + + +W+
  t s s s s T
 +D+.+-+-+.+D+
-WrPh h h hPRW
+Wb h h h h BW
 + + +P+P+ + +
-Wr.k q Q K.RW
-+D+ + + + +D+
-Wb y.q Q.Y BW
+WbDk k K KDBW
++ +.+.+.+.+ +
+WuDr r R RDUW
 + + + + + + +
-Wn uDq QDU NW
+WnDr r R RDNW
 + + + + + + +
-Wn nDq QDN NW
+Wn r r R R NW
 +W+W+W+W+W+W+"""
 const PENTHOUSE := """
 +W+W+ + +W+W+
@@ -49,35 +49,56 @@ Wn nDr r r rW
 Wn n r r r rW
 +.+.+.+.+.+.+"""
 # prop, column, row, wall it backs onto, metres along that wall, height.
-# "*" is the middle of the cell. Written for the left flats and mirrored.
+# "*" stands free: metres east of the cell's middle, height, metres south of it,
+# and the way it faces. Written for the left flats and mirrored.
+# Prefer plain models (cabinetHigh, sideboard) for show: usable ones cost up to 17
+# physics bodies each, and the city is close to the engine's limit of 10240.
+# Saves know a fridge or drawer by its place in the list: 10 to 12 and 15 stay put.
 const FLAT := [
-	["toilet",0,0,"N",-0.9,0], ["bathtub",0,0,"W",0.2,0], ["mirror",0,0,"N",0.7,1.6],
-	["couch",0,1,"W",0.3,0], ["table_small",0,1,"*",0.2,0], ["rug_persian",0,1,"*",0,0.01],
-	["lamp",0,2,"W",-1.5,0], ["sideboard_small",0,2,"S",-0.95,0], ["tv",0,2,"S",-0.95,0.63],
-	["fridge",1,2,"N",-1.2,0], ["stove",1,2,"N",-0.2,0], ["cabinet_sink",1,2,"N",0.75,0], ["table_3",1,2,"S",0.6,0],
-	["bed",0,3,"S",0.2,0], ["drawer",0,3,"W",0.9,0], ["painting_1",0,3,"S",0.2,1.9],
-	["couch_large",2,3,"E",-0.4,0], ["table_small_2",2,3,"*",0.3,0], ["rug_shag",2,3,"*",0,0.01],
-	["wallShelf",2,2,"E",0.9,1.8], ["painting_2",2,4,"E",0,1.8],
-	["fridge",1,3,"W",-1.3,0], ["stove",1,3,"W",-0.3,0], ["cabinet_sink",1,3,"W",0.7,0], ["cabinet_low",1,3,"W",1.55,0],
-	["toilet",1,4,"W",-1.1,0], ["bathtub",1,4,"N",0.1,0], ["mirror",1,4,"S",0.3,1.6],
-	["bed",0,5,"S",0.3,0], ["cabinetBig",0,4,"N",-0.6,0], ["carpet_1",0,5,"*",0,0.01], ["desk1",0,4,"E",0.5,0],
-	["armchair",2,5,"S",0.7,0], ["plant",2,5,"S",-1.3,0], ["sideboard_doors",2,4,"E",1.0,0], ["tv",2,4,"E",1.0,0.72],
-	["plant_2",0,1,"W",-1.4,0], ["wallShelf",0,2,"W",-0.6,1.7], ["armchair",1,2,"E",0.2,0], ["clock",1,2,"N",-0.2,2.3],
-	["lamp",0,3,"S",1.7,0], ["sideboard_small",0,3,"S",-1.5,0], ["bookshelf",2,3,"E",-2.6,0], ["table_2",2,2,"E",0.95,0],
-	["painting_2",2,3,"E",-0.4,1.9], ["washingMachine",1,4,"S",-0.8,0], ["lamp",0,5,"S",1.8,0], ["plant_2",1,5,"S",0.8,0], ["shelf_unit",1,5,"S",-0.7,0],
-	["poster_01",0,1,"N",1.2,1.6], ["bookshelf",0,2,"W",0.3,0], ["trashBin",1,2,"W",1.4,0],
+	["couch_large",1,4,"*",1.0,0,1.96,"E"], ["table_small_2",1,4,"*",2.65,0,1.96,"E"], ["rug_persian",1,4,"*",2.9,0.01,1.96,"S"],
+	["armchair",2,5,"*",-0.9,0,0.45,"N"], ["lamp",1,4,"*",0.8,0,0.05,"S"], ["sideboard_doors",2,4,"E",1.96,0], ["tv",2,4,"E",1.96,0.72],
+	["painting_1",2,4,"E",1.96,2.35], ["plant_3",2,5,"S",1.3,0],
+	["fridge",1,2,"N",-1.35,0], ["stove",1,2,"N",1.63,0], ["cabinet_sink",1,2,"N",0.65,0], ["cabinet_low",1,2,"N",-0.37,0],
+	["bed",0,2,"S",-0.7,0], ["drawer",0,1,"W",0,0],
+	["cabinetHigh",1,2,"N",-0.37,3.7], ["cabinetHigh",1,2,"N",0.65,3.7], ["clock",1,2,"N",1.63,2.4], ["trashBin",2,2,"N",-1.55,0],
+	["rug_doormat",2,2,"N",0,0.01], ["hanger2",2,2,"E",-0.3,0], ["painting_2",2,2,"E",1.0,1.8], ["washingMachine",2,2,"E",1.0,0],
+	["table_2",1,3,"*",0.95,0,-0.2,"S"], ["chair_3",1,3,"*",0.45,0,-1.25,"S"], ["chair_3",1,3,"*",1.45,0,-1.25,"S"],
+	["chair_3",1,3,"*",0.45,0,0.85,"N"], ["chair_3",1,3,"*",1.45,0,0.85,"N"],
+	["bookshelf",2,3,"E",-0.7,0], ["sideboard",2,3,"E",1.05,0], ["painting_4",2,3,"E",1.05,1.9],
+	["bookshelf",1,5,"W",-0.2,0], ["plant_2",1,5,"S",-1.3,0], ["painting_2",1,3,"W",2.2,1.8],
+	["table_small_3",0,2,"S",0.35,0], ["cozy_lantern",0,2,"S",0.35,0.35], ["painting_1",0,2,"S",-0.7,2.1],
+	["cabinetBig",0,1,"E",0.6,0], ["rug_persian",0,1,"*",0,0.01,1.9,"S"], ["plant",0,1,"W",-1.4,0],
+	["bathtub",0,0,"N",-0.3,0], ["toilet",0,0,"W",0.25,0], ["bathroomSink2",0,0,"E",0.3,0], ["mirror",0,0,"E",0.3,1.8],
+	["bathtub",0,3,"W",0.1,0], ["toilet",0,3,"N",0.15,0], ["bathroomSink2",0,3,"S",0.2,0], ["mirror",0,3,"S",0.2,1.8],
+	["bed",0,4,"N",-0.7,0], ["table_small_3",0,4,"N",0.35,0], ["cozy_lantern",0,4,"N",0.35,0.35], ["poster_01",0,4,"N",0.35,1.8],
+	["shelf_unit",0,5,"E",-0.4,0], ["desk1",0,5,"S",-0.2,0], ["chair_4",0,5,"*",-0.2,0,0.35,"S"], ["rug_round",0,5,"*",-0.4,0.01,-1.3,"S"], ["plant",0,5,"W",-0.6,0],
+]
+const HALL := [
+	["rug_doormat",2,1,"S",0,0.01], ["rug_doormat",3,1,"S",0,0.01], ["painting_4",2,1,"N",0,1.9], ["painting_3",3,1,"N",0,1.9],
+	["armchair",1,1,"W",0.7,0], ["painting_2",1,1,"W",0.7,1.9], ["plant_3",1,1,"S",0.9,0], ["painting_1",4,1,"E",0,1.9],
 ]
 const PENT_ITEMS := [
-	["bed",0,0,"N",0.4,0], ["sideboard_small",1,0,"N",-0.6,0], ["rug_persian",0,0,"*",0.3,0.01], ["cabinetBig",0,1,"S",0,0], ["painting_1",0,0,"N",0.4,1.9], ["plant_3",1,0,"E",-1.0,0],
-	["bathtub",5,0,"N",0,0], ["toilet",4,0,"N",-0.8,0], ["mirror",4,0,"W",0.4,1.6], ["washingMachine",5,0,"E",0.9,0],
-	["fridge",5,1,"N",1.2,0], ["stove",5,1,"N",0.2,0], ["cabinet_sink",5,1,"N",-0.75,0], ["cabinet_low",4,1,"E",0,0], ["table_2",4,1,"*",0,0],
-	["billiard_table",3,2,"*",0,0], ["couch_large",2,3,"W",0,0], ["armchair",2,2,"W",1.3,0], ["table_small_2",2,3,"*",0.4,0], ["rug_shag",2,3,"*",0,0.01],
-	["sideboard_large",5,3,"E",0,0], ["tv",5,3,"E",0,0.93], ["couch",4,3,"*",0,0], ["plant_3",5,2,"E",-1.2,0], ["lamp",3,3,"S",1.4,0],
-	["bed",0,3,"W",-0.2,0], ["desk1",1,2,"N",0,0], ["bookshelf",0,2,"N",0,0], ["carpet_1",0,3,"*",0,0.01],
+	["bed",0,0,"N",1.58,0], ["bed",1,0,"N",-1.58,0], ["table_small",0,0,"N",0.4,0], ["table_small",1,0,"N",-0.4,0], ["cozy_lantern",0,0,"N",0.4,0.64], ["cozy_lantern",1,0,"N",-0.4,0.64],
+	["painting_4",0,0,"N",2.2,2.2], ["rug_persian",0,0,"*",2.2,0.01,1.9,"E"], ["cabinetBig",0,1,"S",0.2,0], ["cabinetBig",0,1,"S",1.95,0], ["bookshelf",1,1,"S",-0.6,0],
+	["couch",0,1,"W",0,0], ["table_small_2",0,1,"*",0.35,0,0,"E"], ["rug_shag",0,1,"*",0.3,0.01,0,"S"], ["lamp",0,1,"W",-1.6,0], ["drawer",1,0,"E",0.3,0], ["mirror2",1,0,"E",0.3,1.7], ["plant_3",1,0,"E",-1.6,0],
+	["bathtub",5,0,"N",0,0], ["toilet",4,0,"N",1.25,0], ["bathroomSink",4,0,"W",-0.2,0], ["mirror2",4,0,"W",-0.2,1.9], ["washingMachine",5,0,"E",0.9,0], ["plant",5,0,"S",-1.2,0],
+	["cabinet_low",5,1,"N",-1.65,0], ["cabinet_sink",5,1,"N",-0.63,0], ["stove",5,1,"N",0.35,0], ["fridge",5,1,"N",1.3,0], ["cabinetHigh",5,1,"N",-1.65,3.7], ["cabinetHigh",5,1,"N",-0.63,3.7], ["clock",5,1,"N",0.35,2.4],
+	["table_2",4,1,"*",1.9,0,1.2,"S"], ["chair_4",4,1,"*",0.55,0,1.2,"E"], ["chair_4",4,1,"*",3.25,0,1.2,"W"], ["chair_4",4,1,"*",1.4,0,2.2,"N"], ["chair_4",4,1,"*",2.4,0,2.2,"N"],
+	["billiard_table",2,2,"*",2.5,0,0,"S"], ["bookshelf",2,1,"W",2.25,0], ["sideboard_doors",3,1,"N",0,0], ["painting_4",3,1,"N",0,1.9],
+	["armchair",2,3,"*",-0.2,0,0,"S"], ["armchair",2,3,"*",2.4,0,0,"S"], ["table_small",2,3,"*",1.1,0,0.1,"S"], ["plant_3",3,3,"S",0,0],
+	["sideboard",5,3,"E",-2.25,0], ["tv",5,3,"E",-2.25,0.93], ["couch_large",4,3,"*",1.2,0,-2.25,"E"], ["table_small_2",5,3,"*",-1.3,0,-2.25,"E"], ["rug_persian",5,3,"*",-1.2,0.01,-2.25,"S"],
+	["couch",5,3,"*",-1.0,0,0.3,"N"], ["armchair",5,2,"*",-0.4,0,-0.4,"S"], ["lamp",4,3,"*",1.0,0,-0.1,"S"], ["plant_3",5,3,"S",1.5,0],
+	["bed",0,2,"N",-0.62,0], ["bed",0,2,"N",0.62,0], ["table_small",0,2,"N",1.75,0], ["cozy_lantern",0,2,"N",1.75,0.64], ["painting_1",0,2,"N",0,2.1], ["bookshelf",1,2,"N",-0.8,0], ["cabinetBig",1,2,"N",1.05,0],
+	["rug_persian",0,2,"*",0,0.01,2.2,"E"], ["couch",0,3,"W",0,0], ["table_small_2",0,3,"*",0.35,0,0,"E"], ["rug_shag",0,3,"*",0.3,0.01,0,"S"], ["lamp",0,3,"W",-1.6,0], ["plant_3",0,3,"S",-1.5,0],
+	["desk1",1,3,"E",0,0], ["chair_4",1,3,"*",0.55,0,0,"E"], ["painting_3",1,3,"E",0,1.9], ["plant",1,3,"E",-1.7,0],
 ]
+# Left out now and then, so no two flats match. Never something another item stands on.
+const SPARE := ["armchair","plant","plant_2","plant_3","lamp","hanger2","painting_3","chair_4","rug_round","poster_01"]
+const SWAPS := {"couch":["couch","couch_pattern"], "rug_persian":["rug_persian","rug_shag"], "painting_1":["painting_1","painting_3","painting_5"], "poster_01":["poster_01","poster_02","poster_03"]}
+const FACING := {"S":0.0,"E":PI/2,"N":PI,"W":-PI/2}
 # Models whose front is +X instead of +Z.
-const SIDEWAYS := ["wallShelf","clock","toilet","mirror","bathtub","tv"]
-const SCENES := {"rug_persian":"decor/","rug_shag":"decor/","carpet_1":"decor/","painting_1":"decor/","painting_2":"decor/","poster_01":"decor/"}
+const SIDEWAYS := ["bed","clock","toilet","mirror","mirror2","bathtub","bathroomSink","bathroomSink2","cabinet_sink","cabinetHigh","washingMachine"]
+const DECOR := ["rug","painting","poster"]
 
 var city
 var layouts := {}
@@ -107,6 +128,7 @@ func raise(key, spec):
 		var pick = RandomNumberGenerator.new()
 		pick.seed = hash(key)+f
 		for flip in [false,true]: furnish(flats, FLAT, f, 6, 6, flip, pick)
+		furnish(flats, HALL, f, 6, 6, false, pick, "h")
 		await city.pace()
 	lobby_fit(flats)
 	hub.add_child(flats)
@@ -148,7 +170,7 @@ func plan(key, floors):
 	var out = InteriorLayout.new()
 	out.columns = 6
 	out.light_every = 2
-	out.styles = {"y":InteriorLayout.DEFAULT_STYLES.k,"u":InteriorLayout.DEFAULT_STYLES.t}
+	out.styles = {"u":InteriorLayout.DEFAULT_STYLES.t}
 	var maps = [LOBBY]
 	for f in floors: maps.append(FLOOR)
 	if key=="pent":
@@ -202,59 +224,57 @@ func interior(_hub, title, layout, low, high, tint):
 func open_some(b):
 	b.furnished.connect(func():
 		for i in b.apartment_count():
-			if i%4 != (i/4)%4: continue
-			for door in b.apartment_doors(i): door.set("lockpick_only",false)
+			if i%2 != (i/2)%2: continue
+			for door in b.apartment_doors(i):
+				door.set("lockpick_only",false)
+				door.set("locked",false)
 			if b._residents: b._residents._flats[i]["lives"] = false
 	, CONNECT_ONE_SHOT)
 
-func furnish(b, items, storey, cols, rows, flip, pick):
+func furnish(b, items, storey, cols, rows, flip, pick, tag := ""):
 	var cell = (b.interior_max-b.interior_min)/Vector3(cols,b.layout.floors.size(),rows)
 	var i = 0
 	for row in items:
 		i += 1
 		var item = row[0]
-		if pick.randf()<0.12 and item not in ["bed","toilet","stove","fridge"]: continue
-		if item=="couch" and pick.randf()<0.5: item = "couch_pattern"
+		if pick.randf()<0.12 and item in SPARE: continue
+		if SWAPS.has(item): item = SWAPS[item][pick.randi()%SWAPS[item].size()]
+		var free = row[3]=="*"
+		var side = row[7] if free else row[3]
 		var col = cols-1-row[1] if flip else row[1]
-		var wall = row[3]
 		var along = row[4]
 		if flip:
-			if wall=="E": wall = "W"
-			elif wall=="W": wall = "E"
-			if wall in ["N","S","*"]: along = -along
+			if side in ["E","W"]: side = "W" if side=="E" else "E"
+			if free or side in ["N","S"]: along = -along
 		var n = make(item)
 		if n==null: continue
-		var size = SIZES.get(item,Vector2(0.6,0.6))
-		var p = b.interior_min+Vector3((col+0.5)*cell.x,storey*cell.y+row[5]+0.02,(row[2]+0.5)*cell.z)
-		var yaw = 0.0
-		match wall:
-			"N": p += Vector3(along,0,-cell.z/2+size.y+0.18)
-			"S":
-				p += Vector3(along,0,cell.z/2-size.y-0.18)
-				yaw = PI
-			"W":
-				p += Vector3(-cell.x/2+size.y+0.18,0,along)
-				yaw = PI/2
-			"E":
-				p += Vector3(cell.x/2-size.y-0.18,0,along)
-				yaw = -PI/2
-			_: p += Vector3(along,0,along)
+		# Floors lie 0.05 m above the storey line, wall faces 0.1 m in from the cell's edge.
+		var back = SIZES.get(item,0.6)+(0.105 if SIZES.get(item,0.6)==0.0 else 0.18)
+		var p = b.interior_min+Vector3((col+0.5)*cell.x,storey*cell.y+row[5]+0.05,(row[2]+0.5)*cell.z)
+		var yaw = FACING[side]
+		if free: p += Vector3(along,0,row[6])
+		else:
+			yaw += PI
+			match side:
+				"N": p += Vector3(along,0,-cell.z/2+back)
+				"S": p += Vector3(along,0,cell.z/2-back)
+				"W": p += Vector3(-cell.x/2+back,0,along)
+				"E": p += Vector3(cell.x/2-back,0,along)
 		if item in SIDEWAYS: yaw -= PI/2
 		n.position = p
 		n.rotation.y = yaw
-		n.name = "%s_%d_%d%s" % [item,storey,i,"m" if flip else ""]
+		n.name = "%s_%d_%d%s" % [item,storey,i,"m" if flip else tag]
 		b.get_node("Decor" if n.scene_file_path.ends_with(".glb") else "Furniture").add_child(n)
 
-# Distance from a model's origin to its back.
-const SIZES := {"toilet":Vector2(0,0.67),"bathtub":Vector2(0,0.7),"mirror":Vector2(0,0),"couch":Vector2(0,0.72),"couch_pattern":Vector2(0,0.72),
-	"couch_large":Vector2(0,0.72),"armchair":Vector2(0,0.72),"lamp":Vector2(0,0.2),"sideboard_small":Vector2(0,0.26),"sideboard_large":Vector2(0,0.29),
-	"sideboard_doors":Vector2(0,0.28),"tv":Vector2(0,0.33),"fridge":Vector2(0,0.42),"stove":Vector2(0,0.4),"cabinet_sink":Vector2(0,0.5),"cabinet_low":Vector2(0,0.41),
-	"table_3":Vector2(0,0.63),"bed":Vector2(0,0.61),"drawer":Vector2(0,0.33),"painting_1":Vector2(0,0),"painting_2":Vector2(0,0),"poster_01":Vector2(0,0),
-	"plant":Vector2(0,0.33),"plant_3":Vector2(0,0.43),"shelf_unit":Vector2(0,0.28),"cabinetBig":Vector2(0,0.25),"bookshelf":Vector2(0,0.3),"desk1":Vector2(0,0.55),
-	"trashBin":Vector2(0,0.28),"plant_2":Vector2(0,0.45),"wallShelf":Vector2(0,0),"clock":Vector2(0,0),"table_2":Vector2(0,0.63),"washingMachine":Vector2(0,0.5)}
+# Distance from a model's origin to its back. 0 hangs on the wall.
+const SIZES := {"toilet":0.67,"bathtub":0.7,"mirror":0.0,"mirror2":0.0,"bathroomSink":0.46,"bathroomSink2":0.28,"couch":0.72,"couch_pattern":0.72,
+	"couch_large":0.72,"armchair":0.72,"lamp":0.2,"sideboard":0.29,"sideboard_doors":0.28,"tv":0.4,"fridge":0.42,"stove":0.4,
+	"cabinet_sink":0.41,"cabinet_low":0.41,"cabinetHigh":-0.175,"bed":1.23,"drawer":0.33,"painting_1":0.0,"painting_2":0.0,"painting_3":0.0,"painting_4":0.0,"painting_5":0.0,
+	"poster_01":0.0,"poster_02":0.0,"poster_03":0.0,"clock":0.0,"plant":0.33,"plant_2":0.63,"plant_3":0.43,"shelf_unit":0.28,"cabinetBig":0.25,"bookshelf":0.3,"desk1":0.55,
+	"trashBin":0.28,"washingMachine":0.45,"table_small":0.32,"table_small_3":0.23,"cozy_lantern":0.23,"hanger2":0.29,"rug_doormat":0.6}
 
 func make(item):
-	var path = "res://scenes/props/"+SCENES.get(item,"")+item+".tscn"
+	var path = "res://scenes/props/"+("decor/" if item.get_slice("_",0) in DECOR else "")+item+".tscn"
 	if !ResourceLoader.exists(path): path = KIT+item+".glb"
 	if !ResourceLoader.exists(path): return null
 	return load(path).instantiate()
@@ -270,11 +290,11 @@ func lobby_fit(b):
 		["couch_large",Vector3(-5.2,0,far.z-9.5),0],["couch_large",Vector3(-5.2,0,far.z-5.6),PI],["table_small_2",Vector3(-5.2,0,far.z-7.5),0],
 		["rug_persian",Vector3(-5.2,0.02,far.z-7.5),PI/2],["armchair",Vector3(-7.9,0,far.z-7.5),PI/2],["plant_3",Vector3(-2.9,0,far.z-9.6),0],
 		["armchair",Vector3(at.x+1.1,0,far.z-16),PI/2],["bookshelf",Vector3(at.x+0.5,0,far.z-18),PI/2],["water_cooler",Vector3(far.x-0.6,0,far.z-15.8),-PI/2],
-		["plant",Vector3(far.x-0.7,0,far.z-10.6),0],["painting_1",Vector3(-3,1.9,at.z+4.15),0],["painting_2",Vector3(3,1.9,at.z+4.15),0],
+		["plant",Vector3(far.x-0.7,0,far.z-10.6),0],["painting_1",Vector3(-3,1.9,at.z+4.03),0],["painting_2",Vector3(3,1.9,at.z+4.03),0],
 	]
 	for i in spots.size():
 		var n = make(spots[i][0])
-		n.position = Vector3(spots[i][1].x,at.y+spots[i][1].y,spots[i][1].z)
+		n.position = Vector3(spots[i][1].x,at.y+0.05+spots[i][1].y,spots[i][1].z)
 		n.rotation.y = spots[i][2]
 		n.name = "Lobby%d" % i
 		b.get_node("Furniture").add_child(n)
@@ -446,13 +466,13 @@ func lifts(hub, stops, low):
 		var wall = Vector3(at.x,at.y,low.z+(STOREY if false else 0.0))
 		var yaw = 0.0
 		if lobby_stop:
-			wall = Vector3(11.6,at.y,at.z)
+			wall = Vector3(11.7,at.y,at.z)
 			yaw = -PI/2
 		elif pent:
-			wall = Vector3(at.x+2.0,at.y,at.z-1.2)
+			wall = Vector3(at.x+2.1,at.y,at.z-1.2)
 			yaw = -PI/2
 		else:
-			wall = Vector3(at.x+0.55,at.y,at.z+1.72)
+			wall = Vector3(at.x+0.55,at.y,at.z+1.86)
 			yaw = PI
 		city.prop("elevator",wall,yaw,hub,false)
 		var face = Vector3.BACK.rotated(Vector3.UP,yaw)
@@ -466,7 +486,8 @@ func lifts(hub, stops, low):
 			button(hub,wall+face*0.35+side*0.5+Vector3.UP*1.2,"Express to "+last[0],last[1])
 		elif i>1:
 			button(hub,wall+face*0.35+Vector3.UP*2.1,"Express to Lobby",stops[0][1])
-		var words = city.sign_at(wall+face*0.4+Vector3.UP*2.95,stops[i][0].to_upper(),city.GOLD,0.0035,yaw,hub)
+		# On the wall, just above the doors (2.8 m tall).
+		var words = city.sign_at(wall+face*0.03+Vector3.UP*3.02,stops[i][0].to_upper(),city.GOLD,0.0035,yaw,hub)
 		words.visibility_range_end = 16
 
 func button(hub, at, title, dest):

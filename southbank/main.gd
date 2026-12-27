@@ -39,6 +39,9 @@ var cinders
 var circuit
 var towers
 var people
+var air
+var traffic
+var street
 var folder := ""
 var ticks := 0
 var paced := false
@@ -52,7 +55,11 @@ func _mod_init(hood, mod):
 	add_child(circuit)
 	towers = load("res://mods/southbank/towers.gd").new()
 	people = load("res://mods/southbank/people.gd").new()
-	for part in [towers, people]:
+	air = load("res://mods/southbank/air.gd").new()
+	traffic = load("res://mods/southbank/traffic.gd").new()
+	add_child(traffic)
+	street = load("res://mods/southbank/street.gd").new()
+	for part in [towers, people, air, street]:
 		add_child(part)
 		part.setup(self)
 	for part in [bloom, cinders]:
@@ -107,6 +114,7 @@ func build(world):
 	district = Node3D.new()
 	district.name = "Southbank"
 	world.add_child(district)
+	traffic.bind(world)
 	rig.bounds_min.x = minf(rig.bounds_min.x, -155)
 	rig.bounds_max.y = 617
 	rig.zoom_max = 245
@@ -127,6 +135,8 @@ func build(world):
 		await block(i, p)
 		await pace()
 		if !is_instance_valid(district): return
+	await street.place()
+	if !is_instance_valid(district): return
 	for shop in SHOPS:
 		venue(shop, center(shop[0]))
 		await pace()
@@ -141,8 +151,9 @@ func build(world):
 	people.post(&"sb_racer",Vector3(9,0.1,291),PI/2)
 	people.crowd(Vector3(10.5,0.1,295),4,1.5)
 	people.crowd(STOP+Vector3(3,0,2),3,1.0)
-	for s in [-1,1]:
-		picture("billboard_%d" % (1 if s<0 else 2),Vector3(146+s*11,6.4,221),Vector2(7,3.5),0.0)
+	# On the building fronts either side of the gate, clear of its sign and the road.
+	billboard("billboard_1",Vector3(124,6.4,214.12),0.0)
+	billboard("billboard_2",Vector3(155.75,6.4,233),-PI/2)
 	shuttle(HOME, STOP + Vector3(-2,0.15,0), "SOUTHBANK")
 	shuttle(STOP, HOME + Vector3(-2,0.15,0), "OLD TOWN")
 	towers.list_penthouse()
@@ -195,20 +206,26 @@ func box(at: Vector3, size: Vector3, color: String, solid := true):
 	mesh.mesh = BoxMesh.new()
 	mesh.mesh.size = size
 	mesh.material_override = material(color)
+	mesh.position = at
 	if solid:
-		var body = StaticBody3D.new()
 		var hit = CollisionShape3D.new()
 		hit.shape = BoxShape3D.new()
 		hit.shape.size = size
-		body.add_child(hit)
-		body.add_child(mesh)
-		body.position = at
-		district.add_child(body)
-	else:
-		mesh.position = at
-		mesh.visibility_range_end = 105
-		district.add_child(mesh)
+		hit.position = at
+		solids(at).add_child(hit)
+	else: mesh.visibility_range_end = 105
+	district.add_child(mesh)
 	return mesh
+
+# One body per block holds all its boxes: the engine stops at 10240 bodies.
+func solids(at: Vector3):
+	var key = "Solid_%d_%d" % [roundi(at.x/48),roundi(at.z/48)]
+	var body = district.get_node_or_null(key)
+	if !body:
+		body = StaticBody3D.new()
+		body.name = key
+		district.add_child(body)
+	return body
 
 func piece(key: String, at: Vector3, yaw := 0.0):
 	var path = PIECES + key + ".tscn" if !key.begins_with("res://") else key
@@ -276,6 +293,10 @@ func picture(key, at, size: Vector2, yaw := 0.0, parent = null):
 	(parent if parent else district).add_child(n)
 	return n
 
+func billboard(key, at, yaw):
+	box(at,Vector3(7.3,3.8,0.24),INK,false).rotation.y = yaw
+	picture(key,at+Vector3.BACK.rotated(Vector3.UP,yaw)*0.14,Vector2(7,3.5),yaw)
+
 func sign_at(at, words, color, pixels := 0.012, yaw := PI, parent = null):
 	var label = Label3D.new()
 	label.text = words
@@ -336,7 +357,7 @@ func streets():
 		box(Vector3(1+side*153.5,0.75,416),Vector3(1,1.5,400),"dt_kerb")
 		for z in range(214,617,24):
 			piece("Buildings/Building02", Vector3(1+side*155,0,z+side*9.5),-side*PI/2)
-	box(Vector3(1,0.65,615.5),Vector3(308,1.3,1),"dt_kerb")
+	box(Vector3(1,0.05,615.6),Vector3(308,0.3,0.8),"dt_kerb") # low, for the view from the canal walk
 	for side in [-1,1]:
 		box(Vector3(1+side*154,4,416),Vector3(0.3,9,400),INK).hide()
 	box(Vector3(1,4,616),Vector3(308,9,0.3),INK).hide()
@@ -350,9 +371,9 @@ func streets():
 		for col in 7:
 			var p = Vector3(-143+48*col,0.014,224+48*row)
 			for offset in [10,17,24,31,38]:
-				if col<6: box(p+Vector3(offset,0,0),Vector3(3,0.015,0.13),"e4b968",false)
+				if col<6 and row<8: box(p+Vector3(offset,0,0),Vector3(3,0.015,0.13),"e4b968",false)
 				if row<8: box(p+Vector3(0,0,offset),Vector3(0.13,0.015,3),"e4b968",false)
-			if row%2==0 and col<6:
+			if row%2==0 and col<6 and row<8:
 				for step in range(-4,5):
 					box(p+Vector3(6,0,step),Vector3(2.4,0.015,0.48),"dfdad0",false)
 
@@ -374,9 +395,8 @@ func block(i, p):
 		if i in [5,12,21,29,42]: home("building_02",p+Vector3(10,0,6),PI)
 		else: piece("Buildings/Building02",p+Vector3(10,0,6),PI)
 		for s in [-1,1]:
-			piece("Props/TrashBag",p+Vector3(s*12,0,6))
 			piece("ShopProps/UrbanTree",p+Vector3(s*13,0,-4))
-		picture("mural_%d" % (1+i%4),p+Vector3(0,2.05,0.32),Vector2(8,4))
+		picture("mural_%d" % (1+i%4),p+Vector3(0,2.05,0.17),Vector2(8,4))
 		people.crowd(p+Vector3(-13,0.1,-14.5),2,0.9)
 		return
 	match kind:
@@ -412,12 +432,6 @@ func block(i, p):
 		"m","h":
 			piece("Buildings/Building04",p+Vector3(-15,0,-1),0.0)
 			home("building_04",p+Vector3(15,0,1),PI)
-			for s in [-1,1]:
-				for j in 4:
-					var at = p+Vector3(s*(4+j*2.3),0,-s*8)
-					if s>0: continue
-					piece("Props/Pallet",at)
-					piece("Props/Box01",at+Vector3.UP*0.2)
 			yard(p+Vector3(9,0,-9),i)
 		_:
 			tower("StackedTenements_teal",p+Vector3(0,0,14))
@@ -435,6 +449,17 @@ func corner(key, at, yaw := 0.0):
 	# Its own people were saved in the scene; ours stream in with the players.
 	for c in n.get_children():
 		if c is Npc or c is NpcGroupPoint: c.free()
+	if key=="corner_brick_lounge":
+		# Made to stand against a building. Close the back so its art has a wall.
+		for x in [-5,1]: piece("UrbanFences/Fence_brick_wall",at+Vector3(x,0,0.04).rotated(Vector3.UP,yaw),yaw)
+		piece("UrbanFences/Fence_brick_wall_small",at+Vector3(-1,0,-0.06).rotated(Vector3.UP,yaw),yaw)
+		n.get_node("Painting").position.y -= 0.2
+		n.get_node("Clock").position.y -= 0.25
+	elif key=="corner_junk_pile":
+		# Its pallets lean on something too.
+		for x in [-2.5,0.55]: piece("UrbanFences/Fence_plackard_closed",at+Vector3(x,0,-0.1).rotated(Vector3.UP,yaw),yaw)
+	elif key=="corner_junk_yard":
+		n.get_node("Bottle").position.y -= 0.17 # stood on air
 	return n
 
 func yard(p, i):
@@ -442,7 +467,11 @@ func yard(p, i):
 	corner(key,p+Vector3(-3,0,-2.5),0.0)
 	if key=="corner_homeless_nook": people.post(&"homeless",p+Vector3(-3,0.1,2.2),PI)
 	else: people.crowd(p+Vector3(-3,0.1,3),3,1.4)
-	picture("poster_%d" % (1+i%4),p+Vector3(6,1.6,3),Vector2(0.9,1.35))
+	# The game's wooden notice board, with a poster on each side.
+	var at = p+Vector3(5.2,0,-2.5)
+	piece("Props/SignPostWood",at)
+	picture("poster_%d" % (1+i%4),at+Vector3(0,2.2,0.07),Vector2(0.9,1.35))
+	picture("poster_%d" % (1+(i+1)%4),at+Vector3(0,2.2,-0.07),Vector2(0.9,1.35),PI)
 
 func park(i, p):
 	box(p,Vector3(27,0.08,27),"grass" if i not in [18,32] else "dt_pave",false)
@@ -465,7 +494,7 @@ func park(i, p):
 				for side in [-1,1]: box(p+Vector3(11*side,1.9,z),Vector3(0.14,3.8,0.14),INK)
 				box(p+Vector3(0,3.72,z),Vector3(22,0.03,0.03),INK,false)
 				for x in range(-10,11,2): box(p+Vector3(x,3.6,z),Vector3(0.16,0.2,0.16),"ffd27a" if x%4 else "ff6f61",false)
-			radio(p+Vector3(1.9,0.9,8))
+			radio(p+Vector3(1.9,0.05,8))
 		18: # Ball court
 			box(p+Vector3(0,0.05,0),Vector3(15,0.03,24),"7d4636",false)
 			for z in [-11.9,0,11.9]: box(p+Vector3(0,0.075,z),Vector3(15,0.012,0.12),"efe7d2",false)
@@ -477,7 +506,7 @@ func park(i, p):
 			people.crowd(p+Vector3(0,0.1,-3),5,1.0,6.0)
 			box(p+Vector3(-13.2,2.2,0),Vector3(0.35,4.4,10),"dt_kerb")
 			picture("mural_4",p+Vector3(-12.99,2.3,0),Vector2(8.4,4.1),PI/2)
-			radio(p+Vector3(10,0.95,1.2))
+			radio(p+Vector3(10,0.05,1.2))
 		32: # Street market
 			for s in [-1,1]:
 				for z in [-7,0,7]: prop("market_stall",p+Vector3(8*s,0.05,z),-PI/2*s)
@@ -528,17 +557,7 @@ func paths(world, i, p):
 	for v in [Vector3(-17,0,-17),Vector3(17,0,-17),Vector3(17,0,17),Vector3(-17,0,17),Vector3(-17,0,-17)]:
 		path.curve.add_point(p+v+Vector3.UP*0.08)
 	world.get_node("NpcRoutes/Walks").add_child(path)
-	if i%2 or (i/6)%2: return
-	var lane = MavsTrafficPath.new()
-	lane.name = "SouthLoop%d" % i
-	lane.vehicle_count = 3
-	lane.cruise_speed = 9
-	lane.curve = Curve3D.new()
-	var mid = p+Vector3(24,-0.09,24)
-	for j in 13:
-		var v = [Vector3(-46,0,-39),Vector3(-46,0,0),Vector3(-46,0,39)][j%3]
-		lane.curve.add_point(mid+v.rotated(Vector3.UP,PI/2*floori(j/3.0)))
-	world.get_node("VehicleRoutes/Lanes").add_child(lane)
+	traffic.place(world, i, p)
 
 
 func venue(shop, p):

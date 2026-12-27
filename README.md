@@ -8,14 +8,16 @@ A free, unofficial second district for **HOOD 0.14.38**, by Steven. It has tower
 
 [![Southbank walkthrough](footage/southbank-walkthrough.webp)](footage/southbank-walkthrough.mp4)
 
-[Watch the full video](footage/southbank-walkthrough.mp4) (87 seconds, 1280 x 720, no sound).
+[Watch the full video](footage/southbank-walkthrough.mp4) (117 seconds, 1280 x 720, no sound).
 
 Head past the southeast gas station and through the arch, or take the free shuttle near the starting street. Open **Southbank** on the phone and tap any place for a map marker.
 
 | | |
 | --- | --- |
+| ![Busy streets](footage/street.gif) | ![Southbank at night](footage/night.gif) |
 | ![Canal Heights lobby](footage/tower.gif) | ![Inside a flat](footage/flat.gif) |
-| ![Last Stop cafe](footage/shop.gif) | ![Block party](footage/party.gif) |
+| ![Last Stop cafe](footage/shop.gif) | ![Canal Walk](footage/canal.gif) |
+| ![Night Bloom garden](footage/garden.gif) | ![Block party](footage/party.gif) |
 | ![Street market](footage/market.gif) | ![Cinders Court](footage/cinders.gif) |
 
 ## Get it
@@ -36,8 +38,8 @@ The district adds 48 blocks on a 308 × 400 metre street grid with sidewalks, tr
 
 | Destination | What to do |
 | --- | --- |
-| Canal Heights | Walk into the lobby, talk to Mr. Albright, then take the stairs or the elevator. Five floors with four flats each, and a penthouse on top. |
-| The Foundry Lofts | Two loft buildings with a lobby, four floors and sixteen flats each. |
+| Canal Heights | Walk into the lobby, talk to Mr. Albright, then take the stairs or the elevator. Five floors with two big flats each, and a penthouse on top. |
+| The Foundry Lofts | Two loft buildings with a lobby, four floors and eight flats each. |
 | Flats | One flat on every tower floor is unlocked and empty. The others are locked, and people live in some of them. Tenants sleep, sit, and call the police or fight if you break in. |
 | Penthouse | $48,000 from the family bank, from Mr. Albright or the planner's REAL ESTATE page, once the story opens real estate. Buying it clears the furniture so you can decorate. |
 | Other buildings | 26 smaller buildings use HOOD's own furnished interiors, with stairs, flats and tenants. |
@@ -46,12 +48,13 @@ The district adds 48 blocks on a 308 × 400 metre street grid with sidewalks, tr
 | Cinders Court | Each delivery pays $225 and adds 125 crew respect. At 500 respect, the next run pays $325. Harming the crew costs standing. |
 | Night Bloom garden | Moss sells a plot for $120. Tend after 45 seconds and harvest, or wait 90 seconds. A reloaded claim starts its timer when you return. |
 | Night Owl | Violet buys Night Bloom for $210, or $260 with 500 Cinders respect. Police can confiscate it. |
+| Canal Walk | The last street by the water is for walking: food carts, stalls, benches and lights along the railing. |
 | Block party, ball court, street market, street bar | Crowds, a DJ, food carts and fruit stalls. |
 | Canal Sprint | Drive south under START and follow the numbered gates. Under 115 seconds pays $150, under 85 pays $240. Getting out ends the run. |
 
 ## Co-op
 
-Everyone needs the same version. Tested with two players on one PC: both build the same district, and the second player bought coffee and rode the elevator. Joining over the internet is untested. A joining player sees the buildings fill in during the first few seconds.
+Everyone needs the same version. Tested with two players on one PC: both build the same district, and the second player bought coffee, finished a delivery and rode the elevator. Joining over the internet is untested. A joining player sees the buildings fill in during the first few seconds.
 
 ## Performance
 

@@ -5,6 +5,7 @@ A map expansion for HOOD (Steam app 5165390, Godot 4.7, by AOZ). User-facing doc
 ## Layout
 
 - `southbank/main.gd`: the district. Block plan (`BLOCKS`), shops, parks, roads, phone app, helpers.
+- `southbank/street.gd`: shopfront houses, parked cars, kerb furniture, night lights, the canal walk. `traffic.gd`: moving cars. `air.gd`: no fog indoors.
 - `southbank/towers.gd`: walk-in towers, flats, elevators, the penthouse.
 - `southbank/people.gd`: staff posts and talk menus, crowds. `crew_group.gd`: Cinders on a corner.
 - `southbank/cinders.gd`, `bloom.gd`, `circuit.gd`: delivery run, Night Bloom, street race.
@@ -20,6 +21,7 @@ A map expansion for HOOD (Steam app 5165390, Godot 4.7, by AOZ). User-facing doc
 - A joining player builds only ground and routes until their body has arrived. Heavy work before that breaks joining.
 - `yaw` 0 looks north (-Z), PI/2 west, PI south. Staff must face their customers.
 - Leave 1.5 m of clear floor inside a door: furniture boxes are grown before the walking map is baked.
+- The engine stops at 10,240 physics bodies and the city is close. Use `box()` or `solids()`, which share one body per block, not a body per prop.
 - Tower meshes have two-sided walls. A view from inside needs an opening cut in `cut()`.
 - Use the game's own furnished buildings, props and NPCs before making new ones. Never commit game files.
 
@@ -28,6 +30,8 @@ A map expansion for HOOD (Steam app 5165390, Godot 4.7, by AOZ). User-facing doc
 Extract the scripts from `HOOD.pck` into a git-ignored `reference/` folder and read them first. Most relevant, under `scripts/`: `world/interior/building_interior.gd`, `npc/npc.gd`, `npc/npc_nav.gd`, `npc/npc_group_point.gd`, `modding/hood_api.gd`.
 
 ## Test in the game
+
+Test with the `hood` MCP tools (HoodBridge) when you have them: `start_game` with this mod's folder, `restart_game` after edits, `stop_game` when done. Tell subagents who test to do the same.
 
 1. No errors in the log, solo and with a second player joining.
 2. Buy from a shop, run a delivery, ride an elevator, walk into an open flat.
