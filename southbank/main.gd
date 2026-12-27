@@ -41,6 +41,7 @@ var towers
 var people
 var air
 var traffic
+var street
 var folder := ""
 var ticks := 0
 var paced := false
@@ -57,7 +58,8 @@ func _mod_init(hood, mod):
 	air = load("res://mods/southbank/air.gd").new()
 	traffic = load("res://mods/southbank/traffic.gd").new()
 	add_child(traffic)
-	for part in [towers, people, air]:
+	street = load("res://mods/southbank/street.gd").new()
+	for part in [towers, people, air, street]:
 		add_child(part)
 		part.setup(self)
 	for part in [bloom, cinders]:
@@ -133,6 +135,8 @@ func build(world):
 		await block(i, p)
 		await pace()
 		if !is_instance_valid(district): return
+	await street.place()
+	if !is_instance_valid(district): return
 	for shop in SHOPS:
 		venue(shop, center(shop[0]))
 		await pace()
@@ -353,7 +357,7 @@ func streets():
 		box(Vector3(1+side*153.5,0.75,416),Vector3(1,1.5,400),"dt_kerb")
 		for z in range(214,617,24):
 			piece("Buildings/Building02", Vector3(1+side*155,0,z+side*9.5),-side*PI/2)
-	box(Vector3(1,0.65,615.5),Vector3(308,1.3,1),"dt_kerb")
+	box(Vector3(1,0.05,615.6),Vector3(308,0.3,0.8),"dt_kerb") # low, for the view from the canal walk
 	for side in [-1,1]:
 		box(Vector3(1+side*154,4,416),Vector3(0.3,9,400),INK).hide()
 	box(Vector3(1,4,616),Vector3(308,9,0.3),INK).hide()
@@ -367,9 +371,9 @@ func streets():
 		for col in 7:
 			var p = Vector3(-143+48*col,0.014,224+48*row)
 			for offset in [10,17,24,31,38]:
-				if col<6: box(p+Vector3(offset,0,0),Vector3(3,0.015,0.13),"e4b968",false)
+				if col<6 and row<8: box(p+Vector3(offset,0,0),Vector3(3,0.015,0.13),"e4b968",false)
 				if row<8: box(p+Vector3(0,0,offset),Vector3(0.13,0.015,3),"e4b968",false)
-			if row%2==0 and col<6:
+			if row%2==0 and col<6 and row<8:
 				for step in range(-4,5):
 					box(p+Vector3(6,0,step),Vector3(2.4,0.015,0.48),"dfdad0",false)
 
@@ -391,7 +395,6 @@ func block(i, p):
 		if i in [5,12,21,29,42]: home("building_02",p+Vector3(10,0,6),PI)
 		else: piece("Buildings/Building02",p+Vector3(10,0,6),PI)
 		for s in [-1,1]:
-			piece("Props/TrashBag",p+Vector3(s*12,0,6))
 			piece("ShopProps/UrbanTree",p+Vector3(s*13,0,-4))
 		picture("mural_%d" % (1+i%4),p+Vector3(0,2.05,0.17),Vector2(8,4))
 		people.crowd(p+Vector3(-13,0.1,-14.5),2,0.9)
@@ -429,12 +432,6 @@ func block(i, p):
 		"m","h":
 			piece("Buildings/Building04",p+Vector3(-15,0,-1),0.0)
 			home("building_04",p+Vector3(15,0,1),PI)
-			for s in [-1,1]:
-				for j in 4:
-					var at = p+Vector3(s*(4+j*2.3),0,-s*8)
-					if s>0: continue
-					piece("Props/Pallet",at)
-					piece("Props/Box01",at+Vector3.UP*0.2)
 			yard(p+Vector3(9,0,-9),i)
 		_:
 			tower("StackedTenements_teal",p+Vector3(0,0,14))
