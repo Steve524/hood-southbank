@@ -29,6 +29,8 @@ Extract the scripts from `HOOD.pck` into a git-ignored `reference/` folder and r
 
 ## Test in the game
 
+Use the `hood` MCP tools (HoodBridge) when you have them: `start_game` with the absolute path to `southbank/`, `restart_game` after edits, `stop_game` when done. `coop: true` adds the second player. One agent drives the game at a time; tell a subagent who tests to use these tools, and the others to leave the game closed.
+
 1. No errors in the log, solo and with a second player joining.
 2. Buy from a shop, run a delivery, ride an elevator, walk into an open flat.
 3. A walking path exists from the sidewalk into every building, and no route runs through a wall.
