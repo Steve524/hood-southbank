@@ -121,6 +121,9 @@ func build(world):
 	traffic.bind(world)
 	rig.bounds_min.x = minf(rig.bounds_min.x, -155)
 	rig.bounds_max.y = 617
+	# Canal Heights is a 120 m tower. Keep the closest map camera above its roof
+	# so opening the map in Southbank never leaves the camera inside a blank wall.
+	rig.zoom_min = maxf(rig.zoom_min, 145)
 	rig.zoom_max = 245
 	for id in [39,40,41,42]:
 		var wall = world.get_node_or_null("City/Fences/Fence_brick_wall%d" % id)
