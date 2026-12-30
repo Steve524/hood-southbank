@@ -1,27 +1,34 @@
 extends Node
 
+# Night Bloom: a greenhouse with a potting shed, on block 20. North (-z) is the front.
 const BLOOM := &"sb_night_bloom"
 const TICKET := &"sb_bloom_claim"
 const CREW := &"southbank_cinders"
 const GROW_SECONDS := 90.0
-const PLOT_X := -1.0
-const PLOT_Z := 0.8
-
+const PICKET := "UrbanFences/Fence_white_picket_fence_closed_left"
+const HERBS := "res://assets/ProduceProducts/Canabis/"
+const IRON := "1f2a2a"
+# The glass house: x and z edges from the block's centre, eaves and ridge height.
+const X0 := -7.0
+const X1 := 5.0
+const Z0 := -5.0
+const Z1 := 6.0
+const EAVES := 3.4
+const RIDGE := 5.8
+const MID := -1.0
 var cash
 var gangs
 var city
+var p: Vector3
 var remaining := {}
 var flowers := []
-var board: MeshInstance3D
-var rooms: Array[AABB] = []
+var rooms := []   # clear air inside, see air.gd
+var board
+var strips: StandardMaterial3D
+var lamps := []
+var crown: ArrayMesh
 var elapsed := 0.0
 var previous_stage := -1
-var flower_mesh: ArrayMesh
-var hidden_petals: StandardMaterial3D
-var petal_material: StandardMaterial3D
-var heart_material: StandardMaterial3D
-var grow_lights: Array[OmniLight3D] = []
-var grow_strips: Array[MeshInstance3D] = []
 
 func setup(hood, mod):
 	cash = hood.autoload("GameState")
@@ -37,395 +44,309 @@ func setup(hood, mod):
 
 func place(_world, center):
 	city = get_parent()
-	rooms.clear()
-	rooms.append(AABB(center+Vector3(PLOT_X-6.2,0.0,PLOT_Z-5.2),Vector3(12.4,5.8,10.4)))
-	rooms.append(AABB(center+Vector3(4.1,0.0,PLOT_Z-3.8),Vector3(5.4,3.7,7.6)))
+	p = center
 	remaining.clear()
 	flowers.clear()
+	lamps.clear()
 	previous_stage = -1
-	grow_lights.clear()
-	grow_strips.clear()
-	_make_materials()
-	# The whole plot stays low to the existing sidewalk. The shaft corridor is
-	# deliberately outside the east fence, at local x 10..14 and z 6..16.
-	city.box(center+Vector3(0,-0.02,0),Vector3(30,0.08,30),"grass",false)
-	_plot_paths(center)
-	_fence(center)
-	_greenhouse(center)
+	rooms = [AABB(p+Vector3(X0,-0.1,Z0),Vector3(X1-X0,RIDGE,Z1-Z0)),AABB(p+Vector3(X1,-0.1,-1),Vector3(3.6,3.3,6.2))]
+	paint()
+	garden()
 	await city.pace()
 	if !is_instance_valid(city.district): return
-	_shed(center)
+	glasshouse()
+	shed()
 	await city.pace()
 	if !is_instance_valid(city.district): return
-	_beds(center)
-	_decor(center)
-	_update_lights()
+	beds()
+	city.people.post(&"sb_garden",p+Vector3(MID,0.15,4.9),0.0)
+	city.people.crowd(p+Vector3(MID,0.1,-9.4),2,0.9)
+	city.people.crowd(p+Vector3(-9.8,0.1,-1),2,0.9)
 	update_flowers()
+	dusk()
 
-func _make_materials():
-	var brick = city.material("kit_wallBrick").duplicate()
-	brick.albedo_color = Color("754b4b")
-	city.mats["bloom_brick"] = brick
-	var wood = city.material("kit_floorWood").duplicate()
-	wood.albedo_color = Color("523937")
-	city.mats["bloom_wood"] = wood
-	var soil = city.material("kit_floorStone").duplicate()
-	soil.albedo_color = Color("34251f")
-	city.mats["bloom_soil"] = soil
-	var iron = StandardMaterial3D.new()
-	iron.albedo_color = Color("191c2b")
-	iron.metallic = 0.45
-	iron.roughness = 0.42
-	city.mats["bloom_iron"] = iron
+func paint():
+	if city.mats.has("nb_glass"): return
+	for row in [["nb_brick","kit_wallBrick","a08074"],["nb_wood","kit_floorWood","9a7a62"],["nb_soil","kit_floorStone","3a2a22"]]:
+		var mat = city.material(row[1]).duplicate()
+		mat.albedo_color = Color(row[2])
+		city.mats[row[0]] = mat
 	var glass = StandardMaterial3D.new()
+	glass.albedo_color = Color(0.72,0.66,0.92,0.17)
 	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	glass.albedo_color = Color(0.24,0.19,0.42,0.34)
-	glass.metallic = 0.18
-	glass.roughness = 0.12
-	glass.emission_enabled = true
-	glass.emission = Color("41246d")
-	glass.emission_energy_multiplier = 0.42
 	glass.cull_mode = BaseMaterial3D.CULL_DISABLED
-	city.mats["bloom_glass"] = glass
-	var roof = glass.duplicate()
-	roof.albedo_color = Color(0.12,0.1,0.23,0.68)
-	roof.emission = Color("2c1658")
-	roof.emission_energy_multiplier = 0.26
-	city.mats["bloom_roof"] = roof
-	var lit = StandardMaterial3D.new()
-	lit.albedo_color = Color("e7c2ff")
-	lit.emission_enabled = true
-	lit.emission = Color("bb63ff")
-	lit.emission_energy_multiplier = 4.0
-	city.mats["bloom_strip"] = lit
-	petal_material = StandardMaterial3D.new()
-	petal_material.albedo_color = Color("b85aff")
-	petal_material.emission_enabled = true
-	petal_material.emission = Color("8c2bd5")
-	petal_material.emission_energy_multiplier = 1.1
-	petal_material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	heart_material = StandardMaterial3D.new()
-	heart_material.albedo_color = Color("ffe4ff")
-	heart_material.emission_enabled = true
-	heart_material.emission = Color("d98bff")
-	heart_material.emission_energy_multiplier = 3.2
-	hidden_petals = StandardMaterial3D.new()
-	hidden_petals.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	hidden_petals.albedo_color = Color(1,1,1,0)
-	hidden_petals.cull_mode = BaseMaterial3D.CULL_DISABLED
-	flower_mesh = _make_flower_mesh()
+	glass.roughness = 0.15
+	glass.emission_enabled = true
+	glass.emission = Color("8a45d8")
+	city.mats["nb_glass"] = glass
+	strips = StandardMaterial3D.new()
+	strips.albedo_color = Color("d9b0ff")
+	strips.emission_enabled = true
+	strips.emission = Color("b25cff")
+	city.mats["nb_strip"] = strips
+	var petal = StandardMaterial3D.new()
+	petal.vertex_color_use_as_albedo = true
+	petal.cull_mode = BaseMaterial3D.CULL_DISABLED
+	petal.emission_enabled = true
+	petal.emission = Color("6a22b8")
+	petal.emission_energy_multiplier = 0.55
+	crown = blossoms(petal)
 
-func _plot_paths(p):
-	# A single level path from the north sidewalk to the open front door.
-	for z in range(-16, -3):
-		city.box(p+Vector3(0.15,0.035,z),Vector3(2.6,0.06,0.92),"dt_pave",false)
-	for x in range(-13, 10, 2):
-		city.box(p+Vector3(x,0.035,13.2),Vector3(1.7,0.06,1.1),"dt_pave",false)
-	# The east path remains open all the way to Undertow's SHAFT.
-	for z in range(5,17):
-		city.box(p+Vector3(11.9,0.035,z),Vector3(2.3,0.06,0.92),"dt_pave",false)
+func box(x, y, z, w, h, d, look, solid := false):
+	return city.box(p+Vector3(x,y,z),Vector3(w,h,d),look,solid)
 
-func _fence(p):
-	# North, west and south are continuous. The east edge is intentionally open
-	# for the two-metre Undertow access path.
-	_fence_run(p,Vector3(-14,0,-14),Vector3(-2.0,0,-14))
-	_fence_run(p,Vector3(2.0,0,-14),Vector3(9.5,0,-14))
-	_fence_run(p,Vector3(-14,0,-14),Vector3(-14,0,14))
-	_fence_run(p,Vector3(-14,0,14),Vector3(9.5,0,14))
-	_fence_run(p,Vector3(9.5,0,-14),Vector3(9.5,0,5.3))
-	for x in [-2.0,2.0]:
-		city.box(p+Vector3(x,0.78,-14),Vector3(0.22,1.56,0.22),"bloom_iron",true)
-		city.box(p+Vector3(x,1.62,-14),Vector3(0.36,0.12,0.36),"bloom_strip",false)
-	# Gate leaves are framed, with a real clear opening between them.
-	for x in [-1.05,1.05]:
-		city.box(p+Vector3(x,0.72,-13.92),Vector3(0.08,1.38,1.85),"bloom_iron",false)
-		city.box(p+Vector3(x,0.14,-13.92),Vector3(1.92,0.08,0.08),"bloom_iron",false)
-		city.box(p+Vector3(x,1.33,-13.92),Vector3(1.92,0.08,0.08),"bloom_iron",false)
-		for y in [0.42,0.7,0.98]: city.box(p+Vector3(x,y,-13.92),Vector3(0.06,0.12,1.82),"bloom_iron",false)
-
-func _fence_run(p,a,b):
-	var d = b-a
-	var length = Vector2(d.x,d.z).length()
-	var axis = "x" if absf(d.x)>absf(d.z) else "z"
-	var at = (a+b)/2.0
-	var rail_size = Vector3(length,0.09,0.09) if axis=="x" else Vector3(0.09,0.09,length)
-	for y in [0.42,1.28]: city.box(p+at+Vector3.UP*y,rail_size,"bloom_iron",true)
-	var steps = maxi(1,roundi(length/1.5))
-	for i in steps+1:
-		var t = float(i)/float(steps)
-		var q = a.lerp(b,t)
-		city.box(p+q+Vector3.UP*0.78,Vector3(0.12,1.56,0.12),"bloom_iron",true)
-
-func _greenhouse(p):
-	var x0 = PLOT_X
-	var z0 = PLOT_Z
-	var left = x0-6.0
-	var right = x0+6.0
-	var front = z0-5.0
-	var back = z0+5.0
-	city.box(p+Vector3(x0,0.08,z0),Vector3(12.0,0.16,10.0),"bloom_wood",true)
-	# Brick knee wall. The front has a 2.2 m door opening at local x 0.15.
-	_wall_segment(p,Vector3(left,0.48,front),Vector3(4.85,0.8,0.28),"bloom_brick")
-	_wall_segment(p,Vector3(2.70,0.48,front),Vector3(4.6,0.8,0.28),"bloom_brick")
-	_wall_segment(p,Vector3(x0,0.48,back),Vector3(12.0,0.8,0.28),"bloom_brick")
-	_wall_segment(p,Vector3(left,0.48,z0),Vector3(0.28,0.8,10.0),"bloom_brick")
-	_wall_segment(p,Vector3(right,0.48,z0),Vector3(0.28,0.8,3.3),"bloom_brick")
-	_wall_segment(p,Vector3(right,0.48,z0+4.15),Vector3(0.28,0.8,1.7),"bloom_brick")
-	# Solid glass collision panels, divided into readable frames.
-	_wall_segment(p,Vector3(left,2.05,front),Vector3(4.85,2.55,0.12),"bloom_glass")
-	_wall_segment(p,Vector3(2.70,2.05,front),Vector3(4.6,2.55,0.12),"bloom_glass")
-	_wall_segment(p,Vector3(x0,2.05,back),Vector3(12.0,2.55,0.12),"bloom_glass")
-	_wall_segment(p,Vector3(left,2.05,z0),Vector3(0.12,2.55,10.0),"bloom_glass")
-	_wall_segment(p,Vector3(right,2.05,z0-3.25),Vector3(0.12,2.55,3.3),"bloom_glass")
-	_wall_segment(p,Vector3(right,2.05,z0+4.15),Vector3(0.12,2.55,1.7),"bloom_glass")
-	# Upper frame and vertical mullions meet at the corners.
-	for x in [left,right]: city.box(p+Vector3(x,2.08,front),Vector3(0.16,2.7,0.16),"bloom_iron",false)
-	for x in [left,right]: city.box(p+Vector3(x,2.08,back),Vector3(0.16,2.7,0.16),"bloom_iron",false)
-	for z in [front,back]: city.box(p+Vector3(x0,3.35,z),Vector3(12.12,0.16,0.16),"bloom_iron",false)
-	for x in [-4.0,-0.9,2.25]:
-		city.box(p+Vector3(x,2.05,front),Vector3(0.12,2.5,0.18),"bloom_iron",false)
-		city.box(p+Vector3(x,2.05,back),Vector3(0.12,2.5,0.18),"bloom_iron",false)
-	for z in [-1.7,1.3,4.2]:
-		city.box(p+Vector3(left,2.05,z),Vector3(0.18,2.5,0.12),"bloom_iron",false)
-		city.box(p+Vector3(right,2.05,z),Vector3(0.18,2.5,0.12),"bloom_iron",false)
-	# A framed, open double door. The two leaves are pulled out of the way.
-	for side in [-1,1]:
-		var door = city.box(p+Vector3(0.15+side*1.03,1.98,front-0.07),Vector3(1.95,2.35,0.06),"bloom_glass",false)
-		door.rotation.y = side*0.28
-		city.box(p+Vector3(0.15+side*1.04,1.98,front-0.13),Vector3(0.08,2.5,0.11),"bloom_iron",false).rotation.y = side*0.28
-	for x in [-0.95,1.25]: city.box(p+Vector3(x,3.35,front),Vector3(2.2,0.15,0.18),"bloom_iron",false)
-	# Gable panels and the closed twin-slope roof silhouette.
-	_gable(p,front)
-	_gable(p,back)
-	var slope = atan2(2.15,6.0)
-	for side in [-1,1]:
-		var roof = city.box(p+Vector3(x0+side*3.0,4.43,z0),Vector3(6.74,0.16,10.28),"bloom_roof",false)
-		roof.rotation.z = -side*slope
-	city.box(p+Vector3(x0,5.53,z0),Vector3(0.26,0.24,10.34),"bloom_iron",false)
-	for x in [left,right]: city.box(p+Vector3(x,3.43,z0),Vector3(0.24,0.2,10.35),"bloom_iron",false)
-	# One proper sign, on a backed board, with no floating Label3D.
-	city.box(p+Vector3(x0,3.72,front-0.1),Vector3(7.1,1.18,0.24),"bloom_iron",false)
-	city.picture("sign_night_bloom",p+Vector3(x0,3.72,front-0.24),Vector2(6.85,0.95),PI)
-	for x in [x0-3.35,x0+3.35]: city.box(p+Vector3(x,3.72,front-0.2),Vector3(0.12,1.2,0.34),"bloom_iron",false)
-	# Grow-light strips sit under the ridge and illuminate the glass at night.
-	for z in [-2.7,0.0,2.7]:
-		var strip = city.box(p+Vector3(x0,3.12,z),Vector3(9.2,0.09,0.13),"bloom_strip",false)
-		grow_strips.append(strip)
-		_add_light(p+Vector3(x0,2.75,z),"a35cff",1.7,6.0)
-	# A warm lamp over the door spills onto the entry path.
-	city.box(p+Vector3(0.15,3.14,front-0.35),Vector3(0.72,0.16,0.16),"bloom_strip",false)
-	_add_light(p+Vector3(0.15,2.9,front-0.65),"ffb875",2.6,7.0)
-
-func _wall_segment(p, local_at, size, material):
-	city.box(p+local_at,size,material,true)
-
-func _gable(p,z):
-	var st = SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_material(city.material("bloom_glass"))
-	for flip in [-1,1]:
-		var zz = z+flip*0.04
-		var a = Vector3(PLOT_X-6,3.35,zz)
-		var b = Vector3(PLOT_X+6,3.35,zz)
-		var c = Vector3(PLOT_X,5.53,zz)
-		_add_tri(st,a,b,c)
-	var mesh = st.commit()
-	var n = MeshInstance3D.new()
-	n.mesh = mesh
-	n.position = p
-	n.visibility_range_end = 120
-	city.district.add_child(n)
-	# Sloped front/back braces make the triangular frame read cleanly.
-	for side in [-1,1]:
-		var beam = city.box(p+Vector3(PLOT_X+side*3,4.44,z),Vector3(0.12,0.12,6.38),"bloom_iron",false)
-		beam.rotation.z = -side*atan2(2.15,6.0)
-
-func _shed(p):
-	var x = 6.55
-	var front = -2.45
-	var back = 4.45
-	city.box(p+Vector3(x,0.08,1.0),Vector3(4.9,0.16,6.9),"bloom_wood",true)
-	city.box(p+Vector3(9.0,1.75,1.0),Vector3(0.3,3.5,7.0),"bloom_brick",true)
-	city.box(p+Vector3(x,1.75,back),Vector3(4.9,3.5,0.3),"bloom_brick",true)
-	# Timber-framed front, with a solid service door and a lit window.
-	city.box(p+Vector3(x,1.75,front),Vector3(4.9,3.5,0.28),"bloom_brick",true)
-	city.box(p+Vector3(6.55,1.55,front-0.16),Vector3(1.35,2.4,0.08),"bloom_wood",false)
-	for sx in [5.82,7.28]: city.box(p+Vector3(sx,1.55,front-0.2),Vector3(0.1,2.55,0.1),"bloom_iron",false)
-	city.box(p+Vector3(8.25,2.18,front-0.2),Vector3(0.82,1.0,0.08),"bloom_glass",true)
-	for sx in [7.84,8.66]: city.box(p+Vector3(sx,2.18,front-0.25),Vector3(0.08,1.08,0.1),"bloom_iron",false)
-	city.box(p+Vector3(x,3.58,1.0),Vector3(5.1,0.18,7.2),"bloom_wood",false)
-	# Short chimney with a cap, kept inside the shed roof silhouette.
-	city.box(p+Vector3(7.55,4.25,3.45),Vector3(0.72,1.35,0.72),"bloom_brick",true)
-	city.box(p+Vector3(7.55,4.96,3.45),Vector3(0.88,0.16,0.88),"bloom_iron",false)
-	# The connection is open at the west side, with the potting bench facing north.
-	city.street.still("ShopProps/PrepTable",p+Vector3(6.45,0.1,3.45),PI)
-	city.box(p+Vector3(6.45,1.05,3.45),Vector3(3.2,0.12,0.7),"bloom_wood",false)
-	board = city.picture("poster_bloom_price",p+Vector3(6.55,2.35,4.24),Vector2(2.9,1.75),PI)
-	# Moss stands behind the bench and faces the door.
-	city.people.post(&"sb_garden",p+Vector3(6.55,0.1,3.88),0.0)
-
-func _beds(p):
-	# Three dense beds leave a 1.5 m aisle through the door and between rows.
-	for x in [-4.8,-1.5,1.8]:
-		city.box(p+Vector3(x,0.36,PLOT_Z),Vector3(1.8,0.56,7.4),"bloom_wood",true)
-		city.box(p+Vector3(x,0.67,PLOT_Z),Vector3(1.58,0.08,7.12),"bloom_soil",false)
-		city.box(p+Vector3(x-0.72,0.79,PLOT_Z),Vector3(0.06,0.14,7.0),"bloom_strip",false)
-		for z in [-2.2,-0.7,0.8,2.3,3.8]:
-			var plant = MeshInstance3D.new()
-			plant.mesh = flower_mesh
-			plant.position = p+Vector3(x+[-0.42,0.0,0.42][(roundi(z*10)+roundi(x*10))%3],0.72,z)
-			plant.scale = Vector3.ONE*(0.84+0.07*absf(z))
-			plant.set_surface_override_material(1,hidden_petals)
-			plant.set_surface_override_material(2,hidden_petals)
-			plant.visibility_range_end = 80
-			city.district.add_child(plant)
-			flowers.append(plant)
-		# Irrigation pipe and four nozzles per bed.
-		city.box(p+Vector3(x+0.63,0.92,PLOT_Z),Vector3(0.04,0.04,6.9),"bloom_iron",false)
-		for z in [-1.5,0.3,2.1,3.9]: city.box(p+Vector3(x+0.63,1.0,z),Vector3(0.12,0.12,0.12),"bloom_strip",false)
-	# Back bench faces the entry aisle, with jars and sacks as small readable props.
-	city.street.still("ShopProps/PrepTable",p+Vector3(3.35,0.1,4.15),PI)
-	for x in [2.75,3.35,3.95]:
-		var jar = city.box(p+Vector3(x,1.05,4.08),Vector3(0.22,0.32,0.22),"bloom_strip",false)
-		jar.mesh = CylinderMesh.new()
-		jar.mesh.top_radius = 0.09
-		jar.mesh.bottom_radius = 0.12
-		jar.mesh.height = 0.32
-		jar.mesh.radial_segments = 8
-	for x in [2.4,4.2]: city.box(p+Vector3(x,0.43,4.25),Vector3(0.5,0.75,0.5),"bloom_soil",false)
-
-func _decor(p):
-	# Exterior beds against the brick, benches facing the walking path, and climbers.
-	for x in [-5.2,2.4]:
-		city.box(p+Vector3(x,0.34,-4.95),Vector3(2.25,0.5,0.72),"bloom_wood",true)
-		city.box(p+Vector3(x,0.62,-4.95),Vector3(2.0,0.08,0.62),"bloom_soil",false)
-		for dx in [-0.65,0.0,0.65]: _plant_at(p+Vector3(x+dx,0.67,-4.95),0.74)
-	for x in [-6.55,3.95]:
-		var climber = city.street.still("res://scenes/props/plant_3.tscn",p+Vector3(x,0.05,5.82),0.0,Vector3(0.85,1.15,0.85))
-		if climber: climber.visibility_range_end = 90
-	for x in [-10.7,5.5]:
-		city.street.still("park_bench",p+Vector3(x,0.04,-10.0),0.0)
-		city.box(p+Vector3(x,0.42,-10.0),Vector3(1.9,0.82,0.58),"bloom_wood",false)
-	# Water butt by the shed, plus pots and a garden lantern.
-	var butt = city.box(p+Vector3(8.2,0.72,5.8),Vector3(0.82,1.44,0.82),"bloom_iron",true)
-	butt.mesh = CylinderMesh.new()
-	butt.mesh.top_radius = 0.41
-	butt.mesh.bottom_radius = 0.43
-	butt.mesh.height = 1.44
-	butt.mesh.radial_segments = 12
-	for x in [-8.8,-7.7,4.5]:
-		city.street.still("res://scenes/props/plant_2.tscn",p+Vector3(x,0.05,8.9),0.0,Vector3(0.8,0.8,0.8))
-	for x in [-11.2,7.2]:
-		city.box(p+Vector3(x,1.22,-12.8),Vector3(0.14,2.44,0.14),"bloom_iron",true)
-		city.box(p+Vector3(x,2.48,-12.8),Vector3(0.42,0.12,0.42),"bloom_strip",false)
-		_add_light(p+Vector3(x,2.3,-12.8),"bb74ff",1.1,4.5)
-	# Hanging baskets are one shared flower mesh below the greenhouse eaves.
-	for z in [-2.2,1.0,4.0]:
-		city.box(p+Vector3(PLOT_X,3.25,z),Vector3(0.04,0.45,0.04),"bloom_iron",false)
-		var basket = city.box(p+Vector3(PLOT_X,2.92,z),Vector3(0.42,0.22,0.42),"bloom_soil",false)
-		basket.mesh = CylinderMesh.new()
-		basket.mesh.top_radius = 0.23
-		basket.mesh.bottom_radius = 0.16
-		basket.mesh.height = 0.22
-		basket.mesh.radial_segments = 8
-		_plant_at(p+Vector3(PLOT_X,2.9,z),0.54)
-
-func _plant_at(at, scale):
-	var n = MeshInstance3D.new()
-	n.mesh = flower_mesh
-	n.position = at
-	n.scale = Vector3.ONE*scale
-	n.set_surface_override_material(1,hidden_petals)
-	n.set_surface_override_material(2,hidden_petals)
-	n.visibility_range_end = 80
-	city.district.add_child(n)
-	flowers.append(n)
+func still(key, x, z, yaw := 0.0, up := 0.0, grow := 1.0):
+	var n = city.street.still(key,p+Vector3(x,up,z),yaw,Vector3.ONE*grow,90)
+	n.position.y -= n.get_aabb().position.y*grow
 	return n
 
-func _make_flower_mesh() -> ArrayMesh:
-	var mesh = ArrayMesh.new()
-	var green = StandardMaterial3D.new()
-	green.albedo_color = Color("315b3f")
-	green.roughness = 0.84
-	green.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var mats = [green,petal_material,heart_material]
-	for surface in 3:
+func lamp(x, y, z, tone, energy, reach, day := 0.0):
+	var n = OmniLight3D.new()
+	n.position = p+Vector3(x,y,z)
+	n.light_color = Color(tone)
+	n.omni_range = reach
+	n.light_specular = 0.2
+	n.distance_fade_enabled = true
+	n.distance_fade_begin = 50
+	n.distance_fade_length = 12
+	city.district.add_child(n)
+	lamps.append([n,energy,day])
+
+# ---------------------------------------------------------------- outside
+
+func garden():
+	box(-2.6,0,-2.5,22,0.08,22.2,"grass")
+	box(MID,0.05,-9.6,2.4,0.05,9.0,"dt_pave")
+	box(4.4,0.045,-3.2,8.4,0.05,1.8,"dt_pave") # to the east gate and the Undertow
+	for row in [[0,-13.4,-13.2,-2.2],[0,-13.4,0.2,8.4],[1,-13.4,-13.4,8.4],[0,8.5,-13.4,8.2],[1,8.5,-13.4,-4.2]]:
+		var n = roundi((row[3]-row[2])/2.22)
+		var each = (row[3]-row[2])/n
+		for i in n:
+			var along = row[2]+(i+0.5)*each
+			city.street.still(PICKET,p+(Vector3(along,0,row[1]) if row[0]==0 else Vector3(row[1],0,along)),0.0 if row[0]==0 else PI/2,Vector3(each/2.22,1,1))
+		var mid = (row[2]+row[3])/2
+		city.street.block(p+(Vector3(mid,0.6,row[1]) if row[0]==0 else Vector3(row[1],0.6,mid)),Vector3(row[3]-row[2],1.2,0.12),0.0 if row[0]==0 else PI/2)
+	# The gate arch, with a lantern under it.
+	for s in [-1,1]: box(MID+s*1.3,1.35,-13.4,0.16,2.7,0.16,IRON,true)
+	box(MID,2.72,-13.4,2.9,0.14,0.2,IRON)
+	box(MID,2.5,-13.4,0.3,0.34,0.3,"nb_strip")
+	lamp(MID,2.1,-13.4,"b98cff",1.8,6)
+	# Flower beds along the path. These always bloom.
+	for s in [-1,1]:
+		box(MID+s*2.3,0.14,-9.6,1.5,0.28,6.6,"nb_wood",true)
+		box(MID+s*2.3,0.29,-9.6,1.3,0.04,6.4,"nb_soil")
+		for i in 5: plant(MID+s*2.3,0.3,-12.2+i*1.3,0.62,i+s*7,true)
+		still("park_bench",MID+s*5.2,-9.4,-s*PI/2)
+		city.street.block(p+Vector3(MID+s*5.2,0.45,-9.4),Vector3(0.6,0.9,1.8),0.0)
+		box(MID+s*5.2,1.2,-6.9,0.1,2.4,0.1,IRON,true)
+		box(MID+s*5.2,2.5,-6.9,0.26,0.34,0.26,"nb_strip")
+		lamp(MID+s*5.2,2.1,-6.9,"b98cff",1.3,5.5)
+	for row in [[-11.4,-11.2],[-11.2,5.8],[6.6,-11.4]]: city.piece("ShopProps/UrbanTree",p+Vector3(row[0],0,row[1]))
+	for row in [["plant_2",-10.8,1.6],["plant_3",-8.4,-4.4],["plant_3",-8.4,5.2],["plant_2",6.4,-6.4]]: still("res://scenes/props/%s.tscn" % row[0],row[1],row[2],row[1])
+	still("res://assets/Buildings/Physics_Props/prop_barrel.tscn",7.8,-1.8)
+	still(HERBS+"Canabis_JerryCan_Water.glb",7.0,-1.7,0.4)
+
+# ---------------------------------------------------------------- the glass house
+
+func glasshouse():
+	var long = Z1-Z0
+	var midz = (Z0+Z1)/2
+	box(MID,0.03,midz,X1-X0,0.1,long,"kit_floorStone",true)
+	# Brick to the knee, glass to the eaves. The doorway is 2.4 m of open floor.
+	for row in [[-4.6,Z0,4.8,0.3],[2.6,Z0,4.8,0.3],[X0,midz,0.3,long],[X1,-1.75,0.3,6.5],[X1,5.25,0.3,1.5]]:
+		box(row[0],0.45,row[1],row[2],0.8,row[3],"nb_brick",true)
+		box(row[0],0.89,row[1],row[2]+0.1,0.08,row[3]+0.12,"dt_kerb")
+		box(row[0],2.15,row[1],row[2] if row[2]>1 else 0.05,2.44,row[3] if row[3]>1 else 0.05,"nb_glass",true)
+	box(MID,EAVES/2,Z1,X1-X0+0.3,EAVES,0.3,"nb_brick",true)
+	var posts = []
+	for x in [X0,-4.6,-2.2,0.2,2.6,X1]: posts.append([x,Z0])
+	for z in [-2.8,-0.6,1.6,3.8]: posts.append([X0,z])
+	for z in [-2.8,-0.6]: posts.append([X1,z])
+	for at in posts: box(at[0],EAVES/2+0.1,at[1],0.14,EAVES-0.2,0.14,IRON)
+	for x in [X0,X1]: box(x,EAVES,midz,0.24,0.18,long+0.3,IRON)
+	for z in [Z0,Z1]: box(MID,EAVES+0.01,z,X1-X0+0.2,0.16,0.2,IRON)
+	for y in [2.2]:
+		for x in [X0]: box(x,y,midz,0.09,0.06,long,IRON)
+		for x in [-4.6,2.6]: box(x,y,Z0,4.7,0.06,0.09,IRON)
+	box(MID,2.66,Z0,2.4,0.1,0.16,IRON)
+	box(MID,3.02,Z0,2.3,0.64,0.05,"nb_glass")
+	# Two door leaves, folded back against the glass.
+	for s in [-1,1]:
+		var leaf = box(MID+s*1.95,1.35,Z0-0.42,1.25,2.4,0.05,"nb_glass")
+		leaf.rotation.y = -s*0.35
+		for y in [0.2,1.3,2.5]: box(MID+s*1.95,y,Z0-0.42,1.3,0.08,0.09,IRON).rotation.y = -s*0.35
+		for x in [-0.62,0.62]: city.box(p+Vector3(MID+s*1.95,1.35,Z0-0.42)+Vector3(x,0,0).rotated(Vector3.UP,-s*0.35),Vector3(0.08,2.4,0.09),IRON,false).rotation.y = -s*0.35
+	# The roof: glass, rafters on the slope, a ridge with a finial at each end.
+	var half = (X1-X0)/2
+	var tilt = atan2(RIDGE-EAVES,half)
+	var slope = Vector2(half,RIDGE-EAVES).length()
+	for s in [-1,1]:
+		var pane = box(MID+s*half/2,(EAVES+RIDGE)/2+0.1,midz,slope+0.3,0.05,long+0.5,"nb_glass")
+		pane.rotation.z = -s*tilt
+		for i in 6: box(MID+s*half/2,(EAVES+RIDGE)/2+0.04,Z0+i*long/5,slope,0.12,0.1,IRON).rotation.z = -s*tilt
+		box(MID+s*half/2,(EAVES+RIDGE)/2+0.14,midz,0.08,0.06,long+0.5,IRON).rotation.z = -s*tilt
+	box(MID,RIDGE+0.14,midz,0.22,0.18,long+0.6,IRON)
+	for z in [Z0-0.2,Z1+0.2]:
+		box(MID,RIDGE+0.5,z,0.09,0.7,0.09,IRON)
+		box(MID,RIDGE+0.9,z,0.2,0.2,0.2,"nb_strip").rotation = Vector3(PI/4,0,PI/4)
+	for z in [Z0,Z1]:
 		var st = SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		st.set_material(mats[surface])
-		if surface==0:
-			_add_box(st,Vector3(0,0.45,0),Vector3(0.045,0.9,0.045))
-			_add_leaf(st,Vector3(0,0.34,0),Vector3(-0.18,0.14,0.03),Vector3(0.1,0.05,0))
-			_add_leaf(st,Vector3(0,0.55,0),Vector3(0.17,0.12,0.02),Vector3(0.11,0.04,0))
-		elif surface==1:
-			for layer in [0,1]:
-				for i in 5:
-					var a = i*TAU/5.0
-					var radial = Vector3(cos(a),0,sin(a))
-					var lateral = Vector3(-sin(a),0,cos(a))
-					var c = Vector3(0,0.88+layer*0.035,0)+radial*0.035
-					var inner = c-radial*0.015
-					var tip = c+radial*(0.16+layer*0.025)+Vector3.UP*0.015
-					_add_quad(st,inner,tip+lateral*0.075,tip,tip-lateral*0.075)
-		elif surface==2:
-			_add_box(st,Vector3(0,0.9,0),Vector3(0.075,0.075,0.075))
-		st.generate_normals()
-		st.commit(mesh)
-	return mesh
+		for v in [Vector3(-half,0,0),Vector3(0,RIDGE-EAVES,0),Vector3(half,0,0)]:
+			st.set_normal(Vector3.BACK)
+			st.add_vertex(v)
+		var gable = MeshInstance3D.new()
+		gable.mesh = st.commit()
+		gable.material_override = city.material("nb_glass")
+		gable.position = p+Vector3(MID,EAVES+0.05,z)
+		city.district.add_child(gable)
+		box(MID,(EAVES+RIDGE)/2,z,0.1,RIDGE-EAVES,0.1,IRON)
+	box(MID,3.95,Z0-0.16,4.9,1.24,0.14,IRON)
+	city.picture("sign_night_bloom",p+Vector3(MID,3.95,Z0-0.25),Vector2(4.7,1.17),PI)
+	box(MID,2.8,Z0-0.24,0.5,0.12,0.2,"lit")
+	lamp(MID,2.5,Z0-0.9,"ffbd76",2.0,6,0.5)
+	# Grow lights over the beds, on wires from the rafters.
+	for x in [-6.1,-3.0,1.0,4.1]:
+		var end = 1.0 if x>4 else 2.0
+		var mid = (-4.2+end)/2
+		box(x,2.86,mid,0.34,0.1,end+4.2,IRON)
+		box(x,2.79,mid,0.16,0.05,end+4.0,"nb_strip")
+		for z in [-3.6,end-0.6]: box(x,3.3,z,0.02,0.8,0.02,IRON)
+	for x in [-4.5,2.5]:
+		for z in [-3.0,1.0]: lamp(x,2.4,z,"b06cff",2.1,6.0,0.7)
+	lamp(MID,2.9,3.6,"ffd2a0",1.7,5.5,0.9)
 
-func _add_box(st, c, size):
-	var h = size/2.0
-	_add_quad(st,c-h.x*Vector3.RIGHT-h.y*Vector3.UP-h.z*Vector3.BACK,c+h.x*Vector3.RIGHT-h.y*Vector3.UP-h.z*Vector3.BACK,c+h.x*Vector3.RIGHT+h.y*Vector3.UP-h.z*Vector3.BACK,c-h.x*Vector3.RIGHT+h.y*Vector3.UP-h.z*Vector3.BACK)
-	_add_quad(st,c-h.x*Vector3.RIGHT-h.y*Vector3.UP+h.z*Vector3.BACK,c-h.x*Vector3.RIGHT+h.y*Vector3.UP+h.z*Vector3.BACK,c+h.x*Vector3.RIGHT+h.y*Vector3.UP+h.z*Vector3.BACK,c+h.x*Vector3.RIGHT-h.y*Vector3.UP+h.z*Vector3.BACK)
-	_add_quad(st,c-h.x*Vector3.RIGHT-h.y*Vector3.UP-h.z*Vector3.BACK,c-h.x*Vector3.RIGHT-h.y*Vector3.UP+h.z*Vector3.BACK,c+h.x*Vector3.RIGHT-h.y*Vector3.UP+h.z*Vector3.BACK,c+h.x*Vector3.RIGHT-h.y*Vector3.UP-h.z*Vector3.BACK)
-	_add_quad(st,c-h.x*Vector3.RIGHT+h.y*Vector3.UP-h.z*Vector3.BACK,c+h.x*Vector3.RIGHT+h.y*Vector3.UP-h.z*Vector3.BACK,c+h.x*Vector3.RIGHT+h.y*Vector3.UP+h.z*Vector3.BACK,c-h.x*Vector3.RIGHT+h.y*Vector3.UP+h.z*Vector3.BACK)
-	_add_quad(st,c-h.x*Vector3.RIGHT-h.y*Vector3.UP-h.z*Vector3.BACK,c-h.x*Vector3.RIGHT+h.y*Vector3.UP-h.z*Vector3.BACK,c-h.x*Vector3.RIGHT+h.y*Vector3.UP+h.z*Vector3.BACK,c-h.x*Vector3.RIGHT-h.y*Vector3.UP+h.z*Vector3.BACK)
-	_add_quad(st,c+h.x*Vector3.RIGHT-h.y*Vector3.UP+h.z*Vector3.BACK,c+h.x*Vector3.RIGHT+h.y*Vector3.UP+h.z*Vector3.BACK,c+h.x*Vector3.RIGHT+h.y*Vector3.UP-h.z*Vector3.BACK,c+h.x*Vector3.RIGHT-h.y*Vector3.UP-h.z*Vector3.BACK)
+func shed():
+	# Brick, with a tin roof and a chimney. Opens off the glass house.
+	box(6.8,0.03,2.1,3.6,0.1,6.2,"nb_wood",true)
+	box(6.8,1.6,5.2,3.6,3.2,0.3,"nb_brick",true)
+	box(6.8,1.6,-1.0,3.6,3.2,0.3,"nb_brick",true)
+	box(8.6,1.6,2.1,0.3,3.2,6.5,"nb_brick",true)
+	box(X1,2.95,3.0,0.3,0.7,3.1,"nb_brick",true)
+	for z in [1.45,4.55]: box(X1,1.4,z,0.36,2.8,0.2,"nb_wood")
+	box(6.9,3.3,2.1,4.0,0.16,7.0,"kit_capRoofMetal",true)
+	box(7.8,4.0,4.2,0.7,1.4,0.7,"nb_brick",true)
+	box(7.8,4.74,4.2,0.86,0.12,0.86,"dt_kerb")
+	# A door that stays shut, and a lit window beside it.
+	box(6.1,1.15,-1.17,1.1,2.2,0.08,"nb_wood")
+	for s in [-1,1]: box(6.1+s*0.6,1.2,-1.18,0.1,2.4,0.12,IRON)
+	box(6.1,2.36,-1.18,1.3,0.1,0.12,IRON)
+	box(7.7,1.7,-1.17,1.0,1.0,0.06,"lit")
+	for row in [[7.7,1.7,1.1,0.06],[7.7,1.7,0.06,1.1],[7.7,2.24,1.2,0.1],[7.7,1.16,1.2,0.1]]: box(row[0],row[1],-1.2,row[2],row[3],0.08,IRON)
+	# Shelves of jars, sacks, the drying rack.
+	for y in [0.9,1.5,2.1]:
+		box(8.25,y,2.4,0.4,0.05,3.6,"nb_wood")
+		for i in 6: if (i+int(y*10))%4: still(HERBS+"Canabis_Jar_Full.glb",8.25,0.9+i*0.6,i,y+0.03)
+	still(HERBS+"DryRack.glb",6.6,4.4,PI)
+	for i in 3: still(HERBS+"Canabis_Soil.glb",6.0+i*0.65,-0.45,i*0.7,0.08)
+	still("res://assets/Furniture/ApartmentFurniturePSX/props/bucket.glb",7.7,-0.4,0.0,0.08)
+	box(6.8,3.16,2.2,0.7,0.08,0.24,"lit")
+	lamp(6.8,2.6,2.2,"ffc98a",1.6,5,1.0)
 
-func _add_leaf(st, root, tip, spread):
-	var side = Vector3(-tip.z,0,tip.x).normalized()*0.055
-	_add_quad(st,root,tip+side,tip+spread,tip-side)
+func beds():
+	var pick = 0
+	for x in [-6.1,-3.0,1.0,4.1]:
+		var end = 1.0 if x>4 else 2.0
+		var mid = (-4.2+end)/2
+		box(x,0.35,mid,1.5,0.55,end+4.2,"nb_wood",true)
+		box(x,0.64,mid,1.32,0.06,end+4.0,"nb_soil")
+		for s in [-1,1]: box(x+s*0.73,0.66,mid,0.08,0.1,end+4.24,IRON)
+		city.under.pipe(p+Vector3(x,0.76,-4.0),p+Vector3(x,0.76,end-0.2),0.035,"4e7d79")
+		var z = -3.7
+		while z<end-0.3:
+			for s in [-1,1]: plant(x+s*0.34,0.66,z+0.2*s,0.5+0.07*(pick%3),pick,false)
+			pick += 1
+			z += 0.95
+	# The potting bench. Moss stands behind it, prices on the wall behind them.
+	still("ShopProps/PrepTable",MID,3.7,PI,0.08)
+	city.street.block(p+Vector3(MID,0.55,3.7),Vector3(2.2,1.0,0.8),0.0)
+	var top = 0.08+city.street.baked("ShopProps/PrepTable").get_aabb().size.y
+	still(HERBS+"Canabis_Jar_Full.glb",MID-0.7,3.7,0.0,top)
+	still(HERBS+"Canabis_Pot_Soil.glb",MID+0.7,3.7,0.0,top,0.6)
+	box(MID,2.25,Z1-0.18,3.5,1.85,0.1,IRON)
+	board = city.picture("poster_bloom_price",p+Vector3(MID,2.25,Z1-0.24),Vector2(3.35,1.7),PI)
+	for s in [-1,1]:
+		box(MID+s*4.2,1.1,5.6,2.6,0.06,0.45,"nb_wood")
+		for i in 4: still(HERBS+("Canabis_Pot_Soil.glb" if (i+s)%2 else "Canabis_Jar_Full.glb"),MID+s*4.2-0.9+i*0.6,5.6,i,1.13,0.7 if (i+s)%2 else 1.0)
+		still(HERBS+"Canabis_Soil.glb",MID+s*3.6,5.3,s,0.08)
+	# Hanging baskets down the middle.
+	for z in [-3.4,-0.8,1.8]:
+		box(MID,4.3,z,0.02,2.0,0.02,IRON)
+		still(HERBS+"Canabis_Pot_Soil.glb",MID,z,0.0,3.0,0.7)
+		blossom(MID,3.25,z,0.5,z)
 
-func _add_quad(st,a,b,c,d):
-	_add_tri(st,a,b,c)
-	_add_tri(st,a,c,d)
+# Leaves that are always there, and blossoms that come with time.
+func plant(x, y, z, grow, turn, always):
+	still(HERBS+"Canabis_Stage0%d.glb" % (3+int(absf(turn))%2),x,z,turn*1.7,y,grow)
+	var n = blossom(x,y+0.35,z,grow*1.25,turn*1.1)
+	if !always: flowers.append(n)
 
-func _add_tri(st,a,b,c):
-	st.add_vertex(a)
-	st.add_vertex(b)
-	st.add_vertex(c)
+func blossom(x, y, z, grow, turn):
+	var n = MeshInstance3D.new()
+	n.mesh = crown
+	n.position = p+Vector3(x,y,z)
+	n.rotation.y = turn
+	n.scale = Vector3.ONE*grow
+	n.visibility_range_end = 80
+	city.district.add_child(n)
+	return n
 
-func _add_light(at, color, energy, reach):
-	var lamp = OmniLight3D.new()
-	lamp.position = at
-	lamp.light_color = Color(color)
-	lamp.light_energy = energy
-	lamp.omni_range = reach
-	lamp.light_specular = 0.18
-	lamp.shadow_enabled = false
-	lamp.distance_fade_enabled = true
-	lamp.distance_fade_begin = 42
-	lamp.distance_fade_length = 12
-	lamp.visible = false
-	city.district.add_child(lamp)
-	grow_lights.append(lamp)
-	return lamp
-
-func _update_lights():
-	if !is_instance_valid(city): return
-	var hour = city.api.autoload("GameState").time_of_day*24.0
-	var night = hour<6.5 or hour>18.0
-	for lamp in grow_lights:
-		if is_instance_valid(lamp): lamp.visible = night
+# Five violet heads on bent stems, as one mesh: three rings of petals round a pale heart.
+func blossoms(look) -> ArrayMesh:
+	var st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var tri = func(a,b,c,ca,cb,cc):
+		var up = (b-a).cross(c-a).normalized()
+		for v in [[a,ca],[b,cb],[c,cc]]:
+			st.set_color(v[1])
+			st.set_normal(up if up.y>0 else -up)
+			st.add_vertex(v[0])
+	var stem = Color("3f6b3a")
+	for head in [[0.0,0.0,1.05,1.0],[0.34,0.6,0.8,0.8],[0.32,2.7,0.86,0.85],[0.38,4.0,0.62,0.7],[0.3,5.3,0.74,0.75]]:
+		var at = Vector3(cos(head[1])*head[0],head[2],sin(head[1])*head[0])
+		var side = Vector3(-sin(head[1]),0,cos(head[1]))*0.014
+		var bend = Vector3(at.x*0.4,at.y*0.55,at.z*0.4)
+		for part in [[Vector3.ZERO,bend],[bend,at]]:
+			tri.call(part[0]-side,part[0]+side,part[1]+side,stem,stem,stem)
+			tri.call(part[0]-side,part[1]+side,part[1]-side,stem,stem,stem)
+		var tip = Basis(Vector3(-at.z,0,at.x).normalized() if head[0]>0 else Vector3.RIGHT,-0.5 if head[0]>0 else 0.0)
+		for ring in 3:
+			var reach = [0.25,0.19,0.12][ring]*head[3]
+			var lift = [0.02,0.09,0.13][ring]*head[3]
+			var dark = [Color("5a1fa0"),Color("8a3fe0"),Color("c58bff")][ring]
+			var pale = [Color("a45cf0"),Color("d09aff"),Color("fff0ff")][ring]
+			for i in 6:
+				var a = i*TAU/6+ring*0.5
+				var out = Vector3(cos(a),0,sin(a))
+				var wide = Vector3(-sin(a),0,cos(a))*reach*0.42
+				var base = at+tip*(Vector3.UP*lift*0.4)
+				var belly = at+tip*(out*reach*0.6+Vector3.UP*lift)
+				var end = at+tip*(out*reach+Vector3.UP*lift*0.6)
+				tri.call(base,belly+tip*wide,belly-tip*wide,dark,dark.lerp(pale,0.6),dark.lerp(pale,0.6))
+				tri.call(belly+tip*wide,end,belly-tip*wide,dark.lerp(pale,0.6),pale,dark.lerp(pale,0.6))
+	st.set_material(look)
+	return st.commit()
 
 func _process(delta):
 	if !is_instance_valid(board): return
 	elapsed += delta
 	if elapsed<1.0: return
-	for id in remaining: remaining[id] = maxf(0,remaining[id]-elapsed)
+	for id in remaining:
+		remaining[id] = maxf(0,remaining[id]-elapsed)
 	elapsed = 0.0
-	_update_lights()
 	update_flowers()
+	dusk()
+
+# The house wakes up at night.
+func dusk():
+	var hour = city.api.autoload("GameState").time_of_day*24.0
+	var night = hour<6.5 or hour>18.0
+	strips.emission_energy_multiplier = 1.5 if night else 0.7
+	city.mats["nb_glass"].emission_energy_multiplier = 0.22 if night else 0.0
+	for row in lamps:
+		if is_instance_valid(row[0]):
+			row[0].light_energy = row[1] if night else row[1]*row[2]
+			row[0].visible = row[0].light_energy>0
 
 func update_flowers():
 	var stage = 0.0
@@ -433,10 +354,7 @@ func update_flowers():
 	var count = roundi(stage*flowers.size())
 	if count == previous_stage: return
 	previous_stage = count
-	for j in flowers.size():
-		if is_instance_valid(flowers[j]):
-			flowers[j].set_surface_override_material(1,petal_material if j<count else hidden_petals)
-			flowers[j].set_surface_override_material(2,heart_material if j<count else hidden_petals)
+	for j in flowers.size(): flowers[j].visible = j<count
 
 func tell(player,line):
 	player._toast_owner(line,UIManager.ToastKind.INFO)
@@ -451,6 +369,7 @@ func work(player):
 		remaining[id] = GROW_SECONDS
 		tell(player,"Planted. Tend after 45 seconds to finish early.")
 		return
+	# A saved claim keeps the purchase on a reload. Growth resumes at planting.
 	var t = remaining.get(id,GROW_SECONDS)
 	remaining[id] = t
 	if t>45:

@@ -434,7 +434,7 @@ func block(i, p):
 				"half":16.25,"front":-1.5,"depth":31.0,"floors":5,"sign":"tower_canal_heights","stone":"kit_wallMarble","tint":Color.WHITE,"pent":46.0,"pent_front":-2.5})
 			people.post(&"sb_concierge",p+Vector3(7.4,0.15,7.5),PI/2)
 			people.crowd(p+Vector3(-5,0.12,8),3,1.1)
-			people.crowd(p+Vector3(9,0.1,17.2),2,0.9)
+			people.crowd(p+Vector3(14.6,0.1,17.5),2,0.5) # clear of the parked cars
 		"p","g": park(i,p)
 		"m","h":
 			piece("Buildings/Building04",p+Vector3(-15,0,-1),0.0)
