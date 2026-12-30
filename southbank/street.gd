@@ -21,13 +21,13 @@ const USED := {
 	"h":[[-15.1,-14.9,0.6,-0.8],[-0.6,0.8,15.1,14.7],[-0.4,-11.8,16.2,-4],[-13.6,0.8,-1.0,15.4]],
 	"d":[[-16.3,-13.4,16.3,12.7],[-7.5,-16.5,7.5,16.5]],
 	"l":[[-14.7,-13.7,14.7,13.4],[2.2,-16.6,5.8,-13.7]],
-	"foundry":[[-14.7,-15.2,14.7,13.4],[-5,-18,10,-13]],
+	"foundry":[[-15.8,-15.2,15.8,14],[-5,-18,10,-13]],
 	"c":[[-12,-6.8,12,15.4],[-5.6,-16.4,5.6,-8.9],[-10.8,-15.8,-7.2,-12.2]],
 	"shop":[[-8.5,-14.9,8.5,5.0],[-9,5.0,10,15.5],[-15,-16,-11,-13],[-13.6,-4.6,-12.4,-3.4],[12.4,-4.6,13.6,-3.4]],
 	"park":[[-13.6,-13.6,13.6,13.6]],
 	"court":[[-11.3,-11.3,11.3,16.6],[-4,-17,4,-10]],
 	"cinders":[[-15,-16.5,14.5,13.6],[8.5,5,14.5,16.5]],
-	"full":[[-17,-17.2,17,18.5]],
+	"full":[[-16.85,-17.1,16.85,16.7],[-4.6,16.7,4.6,18.5]],
 }
 # Kerb furniture: model, half length along the street, half depth, height if it
 # stops a player (0 if not), what else stands on or by it.
@@ -143,8 +143,9 @@ func dress(i, p):
 			for k in [1,3]:
 				for z in [-9.0,-4.6]: window(p,k,z,8.52)
 		"full":
-			for k in [0,1,3]:
-				for a in [-10.5,-3.5,3.5,10.5]: window(p,k,a+(0.0 if k==0 else -0.6),17.12 if k==0 else 16.88)
+			# Grazing light on the tower's recessed stone bays.
+			for a in [-10,0,10]:
+				for k in [0,1,3]: glow(spot(p,k,a,17.6)+Vector3.UP*2.8,WARM,1.1,5.5)
 	await city.pace()
 	if !is_instance_valid(city.district): return
 	# Furniture between the buildings and the walkers.

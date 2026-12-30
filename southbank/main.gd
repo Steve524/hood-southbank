@@ -420,7 +420,7 @@ func block(i, p):
 			if i in [14,44]:
 				var key = "Foundry" if i==14 else "FoundrySouth"
 				await towers.raise(key,{"scene":"CastIronLoft/CastIronLoft_"+("green" if i==14 else "cream"),"at":p+Vector3(0,0,-12),"yaw":PI,
-					"half":12.0,"front":0.0,"depth":24.0,"floors":4,"sign":"tower_foundry","stone":"4b2a25","tint":Color(0.94,0.9,0.86),"pent":0})
+					"half":12.0,"front":0.0,"depth":24.0,"floors":4,"sign":"tower_foundry","stone":"kit_wallBrick","tint":Color(0.94,0.9,0.86),"pent":0})
 				people.post(&"sb_super",p+Vector3(-7.4,0.15,-5),-PI/2)
 				people.crowd(p+Vector3(3,0.12,-6.5),2,0.9)
 				people.crowd(p+Vector3(8,0.1,-15),3,1.1)
@@ -428,8 +428,12 @@ func block(i, p):
 				tower("CastIronLoft_green" if i%2 else "CastIronLoft_cream",p+Vector3(0,0,-12),PI)
 				people.crowd(p+Vector3(4,0.1,-15),2,0.9)
 		"t":
+			# The standard trees and bins at (+/-14, +/-15) land inside this tower.
+			for prop_node in district.get_children().slice(-6):
+				if prop_node.name.begins_with("UrbanTree_") or prop_node.name.begins_with("TrashBin_"):
+					prop_node.free()
 			await towers.raise("CanalHeights",{"scene":"DecoTower/DecoTower_120","at":p+Vector3(0,0,16),"yaw":0.0,
-				"half":16.25,"front":-1.5,"depth":31.0,"floors":5,"sign":"tower_canal_heights","stone":"3a3f42","tint":Color.WHITE,"pent":46.0,"pent_front":-2.5})
+				"half":16.25,"front":-1.5,"depth":31.0,"floors":5,"sign":"tower_canal_heights","stone":"kit_wallMarble","tint":Color.WHITE,"pent":46.0,"pent_front":-2.5})
 			people.post(&"sb_concierge",p+Vector3(7.4,0.15,7.5),PI/2)
 			people.crowd(p+Vector3(-5,0.12,8),3,1.1)
 			people.crowd(p+Vector3(9,0.1,17.2),2,0.9)
