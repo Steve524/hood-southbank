@@ -42,6 +42,8 @@ var people
 var air
 var traffic
 var street
+var under
+var pins
 var folder := ""
 var ticks := 0
 var paced := false
@@ -59,7 +61,9 @@ func _mod_init(hood, mod):
 	traffic = load("res://mods/southbank/traffic.gd").new()
 	add_child(traffic)
 	street = load("res://mods/southbank/street.gd").new()
-	for part in [towers, people, air, street]:
+	under = load("res://mods/southbank/undertow.gd").new()
+	pins = load("res://mods/southbank/pins.gd").new()
+	for part in [towers, people, air, street, under, pins]:
 		add_child(part)
 		part.setup(self)
 	for part in [bloom, cinders]:
@@ -126,6 +130,7 @@ func build(world):
 	ticks = 0
 	people.clear(world)
 	streets()
+	under.dig()
 	circuit.place()
 	for i in 48: paths(world, i, center(i))
 	while paced and is_instance_valid(district) and !api.player(): await get_tree().process_frame
@@ -141,13 +146,12 @@ func build(world):
 		venue(shop, center(shop[0]))
 		await pace()
 		if !is_instance_valid(district): return
-	bloom.place(district, center(20))
-	cinders.place(district, center(16))
-	people.post(&"sb_boss",center(16)+Vector3(0,0.1,5.2),0.0)
-	people.crowd(center(16)+Vector3(-6,0.1,0),4,1.6,0.0,true)
-	people.crowd(center(16)+Vector3(6,0.1,1),3,1.3,0.0,true)
-	people.post(&"sb_garden",center(20)+Vector3(0,0.1,7.1),0.0)
-	people.crowd(center(20)+Vector3(0,0.1,-7),3,1.2)
+	await under.place()
+	if !is_instance_valid(district): return
+	await bloom.place(district, center(20))
+	if !is_instance_valid(district): return
+	await cinders.place(district, center(16))
+	if !is_instance_valid(district): return
 	people.post(&"sb_racer",Vector3(9,0.1,291),PI/2)
 	people.crowd(Vector3(10.5,0.1,295),4,1.5)
 	people.crowd(STOP+Vector3(3,0,2),3,1.0)
@@ -157,6 +161,7 @@ func build(world):
 	shuttle(HOME, STOP + Vector3(-2,0.15,0), "SOUTHBANK")
 	shuttle(STOP, HOME + Vector3(-2,0.15,0), "OLD TOWN")
 	towers.list_penthouse()
+	pins.place()
 	api.log_info("Southbank ready / 48 blocks / %d staff / built %s" % [people.posts.size(),"paced" if paced else "at once"], "southbank")
 
 func pace():
@@ -388,9 +393,7 @@ func block(i, p):
 		piece("res://scenes/world/neighborhood/props/street_lamp.tscn",p+Vector3(17.9*s,0,12*s),PI if s>0 else 0.0)
 		piece("ShopProps/UrbanTree",p+Vector3(-14*s,0,15*s))
 		piece("Props/TrashBin",p+Vector3(-12*s,0,15*s))
-	if i==16 or i==20:
-		home("building_01",p+Vector3(5,0,10.2),PI)
-		return
+	if i in [16,20]: return # cinders.gd and bloom.gd build these blocks
 	if shop:
 		if i in [5,12,21,29,42]: home("building_02",p+Vector3(10,0,6),PI)
 		else: piece("Buildings/Building02",p+Vector3(10,0,6),PI)

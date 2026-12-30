@@ -49,6 +49,10 @@ func place(world, p):
 	city.box(p+Vector3(-5,1,-7),Vector3(2,2,0.3),"261d20")
 	city.sign_at(p+Vector3(-5,1.45,-7.17),"LEDGER","ffcb96",0.006)
 	city.interact(p+Vector3(-5,1.25,-7.4),"Crew ledger","Check standing",ledger)
+	city.home("building_01",p+Vector3(5,0,10.2),PI)
+	city.people.post(&"sb_boss",p+Vector3(0,0.1,5.2),0.0)
+	city.people.crowd(p+Vector3(-6,0.1,0),4,1.6,0.0,true)
+	city.people.crowd(p+Vector3(6,0.1,1),3,1.3,0.0,true)
 
 func tell(player, line):
 	player._toast_owner(line,UIManager.ToastKind.INFO)

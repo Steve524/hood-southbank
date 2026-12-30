@@ -74,6 +74,9 @@ func place(world, p):
 	city.piece("ShopProps/UrbanTree",p+Vector3(-8.3,0,8.6))
 	city.piece("res://assets/ProduceProducts/Canabis/Canabis_Soil.glb",p+Vector3(-3.6,0.45,7.4),PI/2)
 	city.piece("res://assets/ProduceProducts/Canabis/Canabis_JerryCan_Water.glb",p+Vector3(-2.7,0.47,7.3),PI/2)
+	city.home("building_01",p+Vector3(5,0,10.2),PI)
+	city.people.post(&"sb_garden",p+Vector3(0,0.1,7.1),0.0)
+	city.people.crowd(p+Vector3(0,0.1,-7),3,1.2)
 	update_flowers()
 
 func _process(delta):
