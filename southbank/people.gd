@@ -15,8 +15,10 @@ const MENUS := {
 	&"sb_pier": [&"steak_cooked",&"orangus_can",&"water_bottle"],
 	&"sb_cart": [&"hotdog",&"soda_can",&"pack_of_cigarettes"],
 	&"sb_fruit": [&"jar_jam",&"can_tomatoes",&"snack_candy_bar"],
+	&"sb_undertow_vendor": [&"coffee",&"snack_cookies",&"pack_of_cigarettes"],
+	&"sb_undertow_bar": [&"whisky",&"soda_can",&"snack_cookies"],
 }
-const WOMEN := [&"sb_cafe",&"sb_burger",&"sb_donut",&"sb_fruit",&"sb_florist",&"sb_freight",&"sb_boss"]
+const WOMEN := [&"sb_cafe",&"sb_burger",&"sb_donut",&"sb_fruit",&"sb_florist",&"sb_freight",&"sb_boss",&"sb_undertow_vendor"]
 const THANKS := ["There you go.","Enjoy. Tell your friends.","Good choice.","Napkins cost extra. Kidding.","Come back hungry."]
 var city
 var posts := []
