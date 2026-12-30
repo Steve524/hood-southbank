@@ -1,318 +1,468 @@
 extends Node
 
-# The Undertow: a sunken street below block 22, with tunnels to Cinders (16)
-# and Night Bloom (20). Each of those two keeps SHAFT, measured from its block's
-# centre, free for the stairs. They come up facing north, at the low z end.
-const SHAFT := Rect2(9,6,5,10)
-const F := -4.2
-const CEILING := -0.6
-const WALL := 0.28
+# The Undertow: a sunken street in block 22, an underground bar, and tunnels to
+# Cinders (16) and Night Bloom (20). Rooms are rectangles on the ground plan. Where
+# two of them touch there is an opening; every other edge gets a wall by itself.
+const F := -4.2      # floor
+const CEIL := -0.6   # just below the roads
+const TOP := 0.12    # sidewalk level
+const T := 0.3       # wall thickness
+const STEPS := 14
+const RUN := 0.42
 const PIT := Rect2(60,379,26,26)
-const N_TUNNEL := Rect2(71,365,4,14)
-const N_HALL := Rect2(71,360,16,5)
-const CINDERS_SHAFT := Rect2(82,350,5,10)
-const W_TUNNEL_A := Rect2(43,390,17,4)
+const SHAFTS := [Rect2(82,350,5,10),Rect2(-14,398,5,10)]
 const BAR := Rect2(15,382,28,20)
-const W_TUNNEL_B := Rect2(-5,390,20,4)
-const W_HALL_TOP := Rect2(-14,408,9,4)
-const W_HALL_LEG := Rect2(-9,390,4,22)
-const BLOOM_SHAFT := Rect2(-14,398,5,10)
-const ROOMS := [N_TUNNEL,N_HALL,CINDERS_SHAFT,W_TUNNEL_A,BAR,W_TUNNEL_B,W_HALL_TOP,W_HALL_LEG,BLOOM_SHAFT]
+const TUNNELS := [Rect2(71,365,4,14),Rect2(71,360,16,5),Rect2(43,390,17,4),Rect2(-4,390,19,4),Rect2(-8,390,4,22),Rect2(-14,408,6,4)]
+const APT := "res://assets/Furniture/ApartmentFurniturePSX/props/"
+const IRON := "25252b"
+const WARM := "ffbd76"
+const TEAL := "49d9d2"
 var city
-var rooms := []
+var street
+var rooms := []   # world boxes with clear air, see air.gd
+var shaky := []   # tired lamps
 
 func setup(main):
 	city = main
-	rooms = []
-	for r in ROOMS:
-		# AABB is deliberately a little wider than the solid floor. The camera
-		# switches fog before the player can see the wall thickness.
-		rooms.append(AABB(Vector3(r.position.x-0.08,F-0.12,r.position.y-0.08),
-			Vector3(r.size.x+0.16,CEILING-F+0.24,r.size.y+0.16)))
+	for r in TUNNELS+SHAFTS+[BAR]:
+		rooms.append(AABB(Vector3(r.position.x,F,r.position.y),Vector3(r.size.x,CEIL-F,r.size.y)))
 
-# Subtract axis-aligned holes from a rectangle. Keeping this here means the
-# asphalt, visual underlay and block sidewalk use the exact same cuts.
-func cut_rects(area: Rect2, holes: Array, grow := 0.0) -> Array:
-	var left := [area]
-	for raw in holes:
-		var hole: Rect2 = raw.grow(grow)
-		var next := []
+# The parts of a rectangle that are left around some holes.
+func around(area: Rect2, holes: Array) -> Array:
+	var left = [area]
+	for hole in holes:
+		var next = []
 		for r in left:
-			if !r.intersects(hole):
+			var hit = r.intersection(hole)
+			if !hit.has_area():
 				next.append(r)
 				continue
-			var hit = r.intersection(hole)
-			if hit.position.x>r.position.x:
-				next.append(Rect2(r.position.x,r.position.y,hit.position.x-r.position.x,r.size.y))
-			if hit.end.x<r.end.x:
-				next.append(Rect2(hit.end.x,r.position.y,r.end.x-hit.end.x,r.size.y))
-			if hit.position.y>r.position.y:
-				next.append(Rect2(hit.position.x,r.position.y,hit.size.x,hit.position.y-r.position.y))
-			if hit.end.y<r.end.y:
-				next.append(Rect2(hit.position.x,hit.end.y,hit.size.x,r.end.y-hit.end.y))
+			for part in [Rect2(r.position,Vector2(hit.position.x-r.position.x,r.size.y)),
+				Rect2(hit.end.x,r.position.y,r.end.x-hit.end.x,r.size.y),
+				Rect2(hit.position.x,r.position.y,hit.size.x,hit.position.y-r.position.y),
+				Rect2(hit.position.x,hit.end.y,hit.size.x,r.end.y-hit.end.y)]:
+				if part.has_area(): next.append(part)
 		left = next
 	return left
 
-func asphalt_holes() -> Array:
-	return [PIT,CINDERS_SHAFT,BLOOM_SHAFT]
+# What must be cut from the ground: the places open to the sky, or everything.
+func holes(all := false) -> Array:
+	return ([PIT]+SHAFTS+(TUNNELS+[BAR] if all else [])).map(func(r): return r.grow(T))
 
-func underlay_holes() -> Array:
-	return ROOMS
+func ground(area: Rect2, y: float, thick: float, look: String, all := false):
+	for r in around(area,holes(all)):
+		var n = city.box(Vector3(r.get_center().x,y,r.get_center().y),Vector3(r.size.x,thick,r.size.y),look,!all)
+		n.visibility_range_end = 0
 
-func sidewalk_holes(i: int) -> Array:
-	if i==22: return [PIT]
-	return []
+func paint():
+	for key in ["wall","floor","ceiling"]:
+		if city.mats.has("uw_"+key): continue
+		var mat = load("res://scenes/world/sewers/kit/sw_%s.tscn" % key).instantiate()
+		var look = (mat.find_children("*","MeshInstance3D",true,false)+([mat] if mat is MeshInstance3D else []))[0].get_active_material(0).duplicate()
+		mat.free()
+		if look is StandardMaterial3D:
+			look.uv1_triplanar = true
+			look.uv1_world_triplanar = true
+			look.uv1_scale = Vector3.ONE*0.25
+			look.uv1_offset = Vector3.ZERO
+		city.mats["uw_"+key] = look
+	for row in [["uw_brick","kit_wallBrick","9a8478"],["uw_dark","kit_wallBrick","94797a"],["uw_boards","kit_floorWood","b08e78"]]:
+		if city.mats.has(row[0]): continue
+		var mat = city.material(row[1]).duplicate()
+		mat.albedo_color = Color(row[2])
+		city.mats[row[0]] = mat
+	for row in [["uw_amber",WARM],["uw_teal",TEAL],["uw_pink","ff5d9b"],["uw_white","fff0d0"]]:
+		var mat = StandardMaterial3D.new()
+		mat.albedo_color = Color(row[1])
+		mat.emission_enabled = true
+		mat.emission = Color(row[1])
+		mat.emission_energy_multiplier = 1.3
+		city.mats[row[0]] = mat
+	var wet = StandardMaterial3D.new()
+	wet.albedo_color = Color(0.05,0.07,0.09,0.45)
+	wet.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	wet.roughness = 0.05
+	wet.metallic = 0.5
+	city.mats["uw_wet"] = wet
 
-# Ground only: a joining player needs it before their body arrives.
+# Ground and walls: a joining player needs these before their body arrives.
 func dig():
-	# The pit has no roof. Its four retaining walls still come from room(), so a
-	# missing side cannot silently expose the underlay.
-	room(PIT,F,null,{
-		"n":[[63.5,68.5],[71.0,75.0]], "s":[77.5,82.5],
-		"w":[396.0,399.0], "e":[396.0,399.0]})
-	room(N_TUNNEL,F,CEILING,{"n":[71.0,75.0],"s":[71.0,75.0]})
-	room(N_HALL,F,CEILING,{"s":[71.0,75.0],"n":[82.0,87.0]})
-	room(CINDERS_SHAFT,F,null,{"n":[82.0,87.0],"s":[82.0,87.0]})
-	room(W_TUNNEL_A,F,CEILING,{"e":[390.0,394.0],"w":[390.0,394.0]})
-	room(BAR,F,CEILING,{"e":[390.0,394.0],"w":[390.0,394.0]})
-	room(W_TUNNEL_B,F,CEILING,{"e":[390.0,394.0],"w":[390.0,394.0]})
-	room(W_HALL_TOP,F,CEILING,{"n":[-14.0,-9.0],"e":[408.0,412.0]})
-	room(W_HALL_LEG,F,CEILING,{"w":[398.0,408.0],"e":[390.0,394.0],"n":[-9.0,-5.0]})
-	room(BLOOM_SHAFT,F,null,{"n":[-14.0,-9.0],"e":[398.0,408.0]})
-	stairs(63.5,375.2,9,0.64,0.52,5.0,1)
-	stairs(77.5,403.8,9,0.64,0.52,5.0,-1)
-	stairs(82.3,350.45,8,0.88,0.52,4.4,1)
-	stairs(-13.7,398.45,8,0.88,0.52,4.4,1)
-	# One level footbridge keeps the pit a street, rather than a dead-end hole.
-	city.box(Vector3(73,0.10,397.5),Vector3(28.4,0.20,2.5),"dt_kerb")
-	city.box(Vector3(73,1.05,396.35),Vector3(28.4,1.9,0.16),"19232b")
-	city.box(Vector3(73,1.05,398.65),Vector3(28.4,1.9,0.16),"19232b")
+	street = city.street
+	shaky.clear()
+	paint()
+	var all = [PIT]+SHAFTS+[BAR]+TUNNELS
+	for r in all:
+		var open = r==PIT or r in SHAFTS
+		var look = "uw_brick" if r==PIT else "uw_dark" if r==BAR else "uw_wall"
+		var mid = r.get_center()
+		city.box(Vector3(mid.x,F-0.1,mid.y),Vector3(r.size.x,0.2,r.size.y),"dt_pave" if r==PIT else "uw_boards" if r==BAR else "uw_floor")
+		if !open: city.box(Vector3(mid.x,CEIL+0.05,mid.y),Vector3(r.size.x,0.1,r.size.y),"uw_ceiling")
+		for side in 4: edge(all,r,side,open,look)
+	flight(62,66,379,1)
+	flight(80,84,405,-1)
+	for r in SHAFTS: flight(r.position.x,r.end.x,r.position.y,1)
+	# The footbridge.
+	city.box(Vector3(73,TOP-0.11,388),Vector3(26.6,0.22,2.4),"dt_pave")
 
-func room(rect: Rect2, floor_y: float, ceiling_y, openings := {}):
-	city.box(Vector3(rect.get_center().x,floor_y-0.06,rect.get_center().y),
-		Vector3(rect.size.x,0.12,rect.size.y),"dt_pave")
-	var wall_top = ceiling_y if ceiling_y!=null else 0.12
-	var wall_height = wall_top-floor_y
-	var wall_mid = floor_y+wall_height/2.0
-	wall_side(rect,"n",wall_mid,wall_height,openings.get("n",[]))
-	wall_side(rect,"s",wall_mid,wall_height,openings.get("s",[]))
-	wall_side(rect,"w",wall_mid,wall_height,openings.get("w",[]))
-	wall_side(rect,"e",wall_mid,wall_height,openings.get("e",[]))
-	if ceiling_y!=null:
-		city.box(Vector3(rect.get_center().x,ceiling_y-0.10,rect.get_center().y),
-			Vector3(rect.size.x+WALL,0.20,rect.size.y+WALL),"kit_ceilingConcrete")
+# One side of a room: 0 north, 1 east, 2 south, 3 west.
+func edge(all, r: Rect2, side: int, open: bool, look: String):
+	var flat = side%2==0
+	var line = [r.position.y,r.end.x,r.end.y,r.position.x][side]
+	var low = r.position.x if flat else r.position.y
+	var high = r.end.x if flat else r.end.y
+	var gaps = []
+	for o in all:
+		if o==r: continue
+		var theirs = [o.end.y,o.position.x,o.position.y,o.end.x][side]
+		if !is_equal_approx(theirs,line): continue
+		var a = maxf(low,o.position.x if flat else o.position.y)
+		var b = minf(high,o.end.x if flat else o.end.y)
+		if b-a>0.01: gaps.append([a,b])
+	gaps.sort()
+	var top = TOP if open else CEIL+0.1
+	var from = low
+	for gap in gaps+[[high,high]]:
+		if gap[0]-from>0.01: panel(all,side,line,from,gap[0],F-0.2,top,look)
+		# Under open sky the way into a tunnel needs a beam over it.
+		if open and gap[1]>gap[0]: panel([],side,line,gap[0],gap[1],CEIL-0.25,TOP,"dt_kerb")
+		from = gap[1]
 
-func wall_side(rect: Rect2, side: String, mid_y: float, height: float, openings: Array):
-	var low = rect.position.x if side in ["n","s"] else rect.position.y
-	var high = rect.end.x if side in ["n","s"] else rect.end.y
-	var spans := []
-	var ranges = [openings] if openings.size()>=2 and openings[0] is float else openings
-	for opening in ranges:
-		if opening is Array and opening.size()>=2:
-			var a = clampf(float(opening[0]),low,high)
-			var b = clampf(float(opening[1]),low,high)
-			if b>a: spans.append(Vector2(a,b))
-	spans.sort_custom(func(a,b): return a.x<b.x)
-	var cursor = low
-	for span in spans:
-		wall_piece(rect,side,cursor,span.x,mid_y,height)
-		cursor = maxf(cursor,span.y)
-	wall_piece(rect,side,cursor,high,mid_y,height)
+func panel(all, side: int, line: float, a: float, b: float, low: float, high: float, look: String):
+	var flat = side%2==0
+	var y = line-T if side in [0,3] else line
+	var grown = Rect2(a-T,y,b-a+2*T,T) if flat else Rect2(y,a-T,T,b-a+2*T)
+	# Reach round the corner, unless that would stand in another room.
+	if all.is_empty() or all.any(func(o): return o.grow(-0.01).intersects(grown)):
+		grown = Rect2(a,y,b-a,T) if flat else Rect2(y,a,T,b-a)
+	city.box(Vector3(grown.get_center().x,(low+high)/2,grown.get_center().y),Vector3(grown.size.x,high-low,grown.size.y),look)
 
-func wall_piece(rect: Rect2, side: String, low: float, high: float, mid_y: float, height: float):
-	if high-low<0.05: return
-	var at: Vector3
-	var size: Vector3
-	if side in ["n","s"]:
-		at = Vector3((low+high)/2.0,mid_y,rect.position.y-WALL/2.0 if side=="n" else rect.end.y+WALL/2.0)
-		size = Vector3(high-low,height,WALL)
-	else:
-		at = Vector3(rect.position.x-WALL/2.0 if side=="w" else rect.end.x+WALL/2.0,mid_y,(low+high)/2.0)
-		size = Vector3(WALL,height,high-low)
-	city.box(at,size,"kit_wallBrick")
-
-func stairs(x: float, z: float, count: int, run: float, rise: float, width: float, direction: int):
-	for j in count:
-		var top = -rise*(j+1) if direction>0 else F+rise*(j+1)
-		var at_z = z+direction*(run*j+run/2.0)
-		city.box(Vector3(x,top-0.06,at_z),Vector3(width,rise,run),"dt_kerb")
+# Steps down from the street, starting at z and going south (1) or north (-1).
+func flight(x0: float, x1: float, z: float, way: int):
+	var rise = (TOP-F)/(STEPS+1)
+	for i in STEPS:
+		var high = TOP-F-rise*(i+1)
+		city.box(Vector3((x0+x1)/2,F+high/2,z+way*(i+0.5)*RUN),Vector3(x1-x0,high,RUN),"dt_pave")
 
 func place():
-	# Dress the open pit in pieces that read at street level first.
-	pit_dress()
-	await city.pace()
-	if !is_instance_valid(city.district): return
-	shaft_dress(Vector3(84,0,350),"sign_cinders_shaft",Color("ff7447"))
-	shaft_dress(Vector3(-11.5,0,398),"sign_bloom_shaft",Color("c88cff"))
-	await city.pace()
-	if !is_instance_valid(city.district): return
-	tunnel_dress()
-	await city.pace()
-	if !is_instance_valid(city.district): return
-	bar_dress()
-	await city.pace()
-	if !is_instance_valid(city.district): return
-	# Staff are deliberately placed last so their bodies stream after the room.
-	city.people.post(&"sb_undertow_vendor",Vector3(67,-4.08,390.8),0.0)
-	city.people.post(&"sb_undertow_bar",Vector3(25,-4.08,386.0),PI)
-	city.people.crowd(Vector3(28,-4.08,396),4,1.15,3.5)
-	city.people.crowd(Vector3(35,-4.08,388),3,1.0,2.5)
-	city.people.crowd(Vector3(79,-4.08,391),2,0.8)
+	for part in [rim,pit,passages,bar,heads]:
+		part.call()
+		await city.pace()
+		if !is_instance_valid(city.district): return
 
-func pit_dress():
-	# Caps and railings make the hole legible from every stair head.
-	for z in [379.0,405.0]:
-		city.box(Vector3(73,0.18,z),Vector3(26.7,0.34,0.42),"dt_kerb",false)
-		for x in range(61,86,3):
-			city.box(Vector3(x,1.0,z),Vector3(0.12,1.65,0.12),"242c31",false)
-		for x in range(62,85,3):
-			city.box(Vector3(x,1.78,z),Vector3(2.8,0.10,0.10),"242c31",false)
-	for x in [60.0,86.0]:
-		city.box(Vector3(x,0.18,392),Vector3(0.42,0.34,26.7),"dt_kerb",false)
-		for z in range(380,405,3):
-			city.box(Vector3(x,1.0,z),Vector3(0.12,1.65,0.12),"242c31",false)
-	# Real game wall pieces break up the retaining wall's long material run.
-	for z in [382.0,388.0,394.0,400.0]:
-		street_piece("UrbanFences/Fence_brick_wall",Vector3(60.12,-1.65,z),PI/2)
-		street_piece("UrbanFences/Fence_brick_wall",Vector3(85.88,-1.65,z),-PI/2)
-	for x in [69.5,77.0,84.0]:
-		street_piece("Props/ConcreteGrafitty_wall_4",Vector3(x,-1.65,379.12),0.0)
-		street_piece("Props/ConcreteGrafitty_wall_4",Vector3(x,-1.65,404.88),PI)
-	# The two stair heads get framed, art-backed signs instead of floating labels.
-	stair_sign(Vector3(66.0,2.18,374.15),"sign_undertow","THE UNDERTOW",PI)
-	stair_sign(Vector3(80.0,2.18,409.85),"sign_undertow","THE UNDERTOW",0.0)
-	# Awning stalls, junk and puddles give the pit a lived-in street floor.
-	for row in [[64.5,388.2,"b6483c"],[70.0,401.0,"3b6a78"],[81.5,386.2,"b78a42"]]:
-		city.prop("market_stall",Vector3(row[0],F+0.02,row[1]),PI/2,null,false)
-		city.box(Vector3(row[0],-1.75,row[1]),Vector3(3.2,0.12,2.35),row[2],false)
-		city.box(Vector3(row[0],-1.55,row[1]),Vector3(0.13,3.1,0.13),"242c31",false)
-	for at in [Vector3(63.0,F+0.02,400.4),Vector3(84.0,F+0.02,401.2)]:
-		street_piece("res://scenes/props/dumpster.tscn",at,PI/2)
-	for at in [Vector3(63.8,F+0.02,391.8),Vector3(84.0,F+0.02,395.0),Vector3(73.0,F+0.02,402.0)]:
-		street_piece("Props/Pallet",at,0.0)
-	for at in [Vector3(64.6,F+0.18,397.0),Vector3(78.8,F+0.18,400.2)]:
-		street_piece("Props/TrashBag",at,0.0)
-		city.box(at+Vector3(0,0.04,0),Vector3(1.4,0.035,0.7),"2d5260",false).rotation.y = 0.12
-	for x in [62.0,74.0,84.0]:
-		city.box(Vector3(x,F+0.04,383.0),Vector3(0.85,0.04,0.22),"20282d",false)
-		city.box(Vector3(x,F+0.07,383.0),Vector3(0.18,0.03,0.18),"a8b1a3",false)
-	# A pole and slack lines echo the overhead wires in the reference photo.
-	city.box(Vector3(82.4,-1.8,392),Vector3(0.26,4.9,0.26),"3e2926",false)
-	city.box(Vector3(82.4,0.55,392),Vector3(3.0,0.16,0.16),"3e2926",false)
-	cable(Vector3(81.0,0.55,392),Vector3(68.0,1.6,379.0),"242c31")
-	cable(Vector3(83.8,0.55,392),Vector3(85.0,1.55,379.0),"242c31")
-	for x in [66.0,72.0,78.0,84.0]:
-		city.box(Vector3(x,-0.92,390.6),Vector3(0.16,0.18,0.16),"ffd27a",false)
-		light(Vector3(x,-1.02,390.6),"ffc36f",1.15,5.8)
+# ---------------------------------------------------------------- the pit
 
-func shaft_dress(at: Vector3, title: String, tint: Color):
-	# The open north end is a small brick stair house, with a roof carried by
-	# corner posts so the daylight remains visible down the stairs.
-	var x = at.x
-	var z = at.z
-	city.box(Vector3(x,-0.25,z+4.6),Vector3(6.0,0.22,0.32),"dt_kerb",false)
-	for side in [-1,1]:
-		city.box(Vector3(x+side*2.65,1.25,z+4.6),Vector3(0.32,2.5,0.32),"kit_wallBrick",false)
-		city.box(Vector3(x+side*2.65,2.58,z+4.6),Vector3(0.32,0.18,0.32),"kit_capRoofMetal",false)
-	city.box(Vector3(x,2.55,z+4.6),Vector3(5.8,0.22,3.4),"kit_capRoofMetal",false)
-	city.box(Vector3(x,1.05,z+4.64),Vector3(5.2,0.12,0.12),"242c31",false)
-	city.picture(title,Vector3(x,2.48,z+2.88),Vector2(4.2,1.2),PI)
-	light(Vector3(x,1.62,z+3.5),tint,2.1,7.0)
+# Kerb and railing round the hole, open at the stairs and the bridge.
+func rim():
+	for row in [[0,379.0,60.0,62.0],[0,379.0,66.0,86.0],[0,405.0,60.0,80.0],[0,405.0,84.0,86.0],
+		[1,60.0,379.0,386.8],[1,60.0,389.2,405.0],[1,86.0,379.0,386.8],[1,86.0,389.2,405.0]]:
+		rail(row[0]==0,row[1]+(-0.15 if row[1] in [379.0,60.0] else 0.15),row[2],row[3])
+	for z in [386.9,389.1]: rail(true,z,60.0,86.0,TOP)
+	for s in [-1,1]:
+		for x in [66.5,79.5]: city.box(Vector3(x,(F+TOP)/2-0.1,388+s*0.9),Vector3(0.3,TOP-F-0.2,0.3),IRON)
+		city.box(Vector3(73,TOP-0.32,388+s*0.9),Vector3(26,0.24,0.2),IRON,false)
 
-func tunnel_dress():
-	# N tunnel and hall.
-	for z in [366.5,370.5,374.5,378.0]: tunnel_frame(Vector3(73,z,0),true)
-	for z in [361.2,363.8]: tunnel_frame(Vector3(0,z,0),true,Vector2(71,87))
-	for x in [83.0,87.0]:
-		city.box(Vector3(x,-0.82,355),Vector3(0.16,0.16,8.0),"242c31",false)
-		light(Vector3(x,-1.02,355),"ff9a52",1.2,5.8)
-	for x in [83.0,86.0]: city.picture("mural_2",Vector3(x,-2.1,357),Vector2(3.6,2.2),PI/2)
-	# Long west runs, with ribs every four metres and a distinct bar threshold.
-	for x in [44.5,48.5,52.5,56.5,59.0]: tunnel_frame(Vector3(x,0,0),false,Vector2(390,394))
-	for x in [-3.5,0.5,4.5,8.5,12.5]: tunnel_frame(Vector3(x,0,0),false,Vector2(390,394))
-	for x in [45.5,51.5,57.5,59.0]:
-		light(Vector3(x,-0.95,392),"72e0d5",1.35,6.8)
-		city.box(Vector3(x,-0.83,392),Vector3(0.72,0.12,0.72),"263740",false)
-	for x in [-3,3,9,14]: light(Vector3(x,-0.95,392),"f5ad5c",1.2,6.2)
-	# Brick lower trim, cables, murals and a mattress nook keep the tunnels from
-	# reading as bare grey boxes.
-	for z in [390.28,393.72]:
-		city.box(Vector3(27,-3.35,z),Vector3(68,1.25,0.08),"5b3d36",false)
-		city.box(Vector3(27,-2.75,z),Vector3(68,0.08,0.10),"b26d4f",false)
-	for x in [47,55,2,10]: city.picture("mural_%d" % (1+int(abs(x))%4),Vector3(x,-2.15,390.14),Vector2(3.2,1.9),PI)
-	cable(Vector3(43,-0.82,390.45),Vector3(60,-0.82,390.45),"242c31")
-	cable(Vector3(-5,-0.82,390.45),Vector3(15,-0.82,390.45),"242c31")
-	street_piece("res://scenes/world/neighborhood/corners/corner_homeless_nook.tscn",Vector3(-2.9,F+0.02,391.3),PI/2)
-	street_piece("res://scenes/world/vfx/steam_vent.tscn",Vector3(52,F+0.02,393.0),0.0)
-	street_piece("res://scenes/world/vfx/steam_vent.tscn",Vector3(3,F+0.02,393.0),0.0)
+func rail(flat: bool, line: float, a: float, b: float, base := TOP+0.2):
+	var put = func(y,along,size,solid): city.box(Vector3(along,y,line) if flat else Vector3(line,y,along),size if flat else Vector3(size.z,size.y,size.x),IRON if size.x<0.1 or size.y<0.1 else "dt_kerb",solid)
+	var mid = (a+b)/2
+	if base>TOP: put.call(TOP+0.1,mid,Vector3(b-a,0.2,0.36),true)
+	for y in [0.45,0.95]: put.call(base+y,mid,Vector3(b-a,0.06,0.06),false)
+	var n = maxi(1,roundi((b-a)/1.6))
+	for i in n+1: put.call(base+0.48,lerpf(a+0.04,b-0.04,i/float(n)),Vector3(0.07,0.96,0.07),false)
+	street.block(Vector3(mid,base+0.5,line) if flat else Vector3(line,base+0.5,mid),Vector3(b-a,1.0,0.1) if flat else Vector3(0.1,1.0,b-a),0.0)
 
-func tunnel_frame(at: Vector3, north_run: bool, span := Vector2.ZERO):
-	if north_run:
-		city.box(Vector3(73,-0.84,at.y),Vector3(4.5,0.16,0.16),"242c31",false)
-		for x in [70.9,75.1]: city.box(Vector3(x,-2.30,at.y),Vector3(0.16,3.15,0.16),"242c31",false)
-	else:
-		var a = span.x if span!=Vector2.ZERO else 390.0
-		var b = span.y if span!=Vector2.ZERO else 394.0
-		city.box(Vector3(at.x,-0.84,392),Vector3(0.16,0.16,4.5),"242c31",false)
-		for z in [a-0.1,b+0.1]: city.box(Vector3(at.x,-2.30,z),Vector3(0.16,3.15,0.16),"242c31",false)
+func pit():
+	# Stair rails.
+	for row in [[61.9,379,1],[66.1,379,1],[79.9,405,-1],[84.1,405,-1]]:
+		var n = city.box(Vector3(row[0],(F+TOP)/2+0.95,row[1]+row[2]*STEPS*RUN/2),Vector3(0.07,0.07,Vector2(STEPS*RUN,TOP-F).length()),IRON,false)
+		n.rotation.x = row[2]*atan2(TOP-F,STEPS*RUN)
+		for i in [1,5,9,13]:
+			city.box(Vector3(row[0],TOP-0.288*(i+1)+0.4,row[1]+row[2]*(i+0.5)*RUN),Vector3(0.07,1.1,0.07),IRON,false)
+	# Graffiti concrete and iron sheeting against the brick, as in the old town.
+	var sheet = "Props/MetalGrafittiWall"
+	var slab = "Props/ConcreteGrafitty_wall_4"
+	lean(sheet,85.6,391.5,-PI/2)
+	lean(slab,66.4,404.6,PI)
+	lean(sheet,60.4,384.6,PI/2,0.45)
+	# Lock-ups along the east and south sides.
+	for z in [382.8,401.2]: shutter(85.93,z,-PI/2)
+	shutter(74.2,404.93,PI)
+	shutter(80.8,379.07,0.0)
+	shutter(68.7,379.07,0.0,0.45)
+	for row in [[60.07,397.6,PI/2],[60.07,402.6,PI/2],[78.6,404.93,PI],[77.0,379.07,0.0]]: door(row[0],row[1],row[2])
+	# Moth's stall by the west wall, and two more that opened round it.
+	for row in [[62.0,399.9,PI/2],[68.0,403.2,PI],[84.0,396.4,-PI/2]]:
+		thing("market_stall",row[0],row[1],row[2])
+	city.people.post(&"sb_undertow_vendor",Vector3(61.7,F+0.05,397.6),-PI/2)
+	# A pole in the middle of it all, with its wires going up and out.
+	still("Props/StreetLightPoll_5",76.4,392.6,0.0)
+	street.block(Vector3(76.4,F+3,392.6),Vector3(0.3,6,0.3),0.0)
+	for to in [Vector3(60,2.2,379),Vector3(86,2.4,383),Vector3(86,2.0,405),Vector3(60,2.2,401)]:
+		wire(Vector3(76.4,F+7.2,392.6),to)
+	lamp(Vector3(75.4,F+3.7,392.6),WARM,2.6,11)
+	# Bulbs over the stalls.
+	for row in [[Vector3(60.2,-0.7,394.6),Vector3(76.4,-0.5,392.6)],[Vector3(76.4,-0.5,392.6),Vector3(85.8,-0.7,400)],[Vector3(60.2,-0.7,403),Vector3(76.4,-0.5,392.6)]]:
+		wire(row[0],row[1])
+		for i in range(1,8):
+			var at = row[0].lerp(row[1],i/8.0)-Vector3.UP*(0.12+0.5*sin(PI*i/8.0))
+			city.box(at,Vector3(0.14,0.18,0.14),"uw_pink" if i%3==0 else "uw_white",false)
+	for at in [Vector3(66,-1.6,396),Vector3(82,-1.6,396),Vector3(82,-1.4,382.5)]: lamp(at,WARM,1.5,8)
+	# Things nobody carried back up.
+	thing("res://scenes/props/dumpster.tscn",69.2,381.0,PI)
+	thing("Buildings/StoreContainer",84.7,386.5,0.0)
+	for row in [["fridge",80.4,381.2,0.0],["washingMachine",78.7,381.0,0.3],["ladder",61.0,386.6,PI/2]]: thing(APT+row[0]+".glb",row[1],row[2],row[3])
+	for row in [[63.5,387.4],[63.8,387.0],[82.8,389.6]]: still("Props/Pallet",row[0],row[1],row[1])
+	for row in [["Box01",63.5,387.3,0.2],["Box02",63.9,387.9,0.0],["Box02",82.8,389.5,0.2],["Box01",70.2,403.4,0.0]]: still("Props/"+row[0],row[1],row[2],row[1],row[3])
+	for row in [[67.5,380.4],[71.2,382.0],[84.9,404.2],[60.9,404.3],[79.0,403.9]]: still("Props/TrashBag",row[0],row[1],row[0]*3)
+	for row in [[70.0,396.5,2.6,1.5],[80.4,391.0,1.8,2.4],[64.4,391.9,2.2,1.2],[73.2,383.6,1.6,2.8]]: puddle(row[0],row[1],row[2],row[3])
+	# The couch corner, under the bridge.
+	thing("res://scenes/props/couch_pattern.tscn",70.2,386.6,0.0)
+	thing("res://scenes/props/armchair.tscn",72.8,387.6,-PI/2)
+	thing("res://scenes/props/table_small.tscn",70.4,388.6,0.0)
+	still(APT+"carpet4.glb",70.6,388.0,0.0)
+	city.radio(Vector3(70.4,F+0.62,388.6))
+	city.piece("res://scenes/world/vfx/steam_vent.tscn",Vector3(78.6,F+0.02,398.4))
+	city.people.crowd(Vector3(66.2,F+0.05,398.6),3,1.1)
+	city.people.crowd(Vector3(80.6,F+0.05,393.8),3,1.2)
+	city.people.crowd(Vector3(73,F+0.05,398),4,1.0,6.0)
+	for x in [-1,1]: city.picture("sign_undertow",Vector3(73,-1.35 if x>0 else 1.75,386.72 if x<0 else 389.27),Vector2(6.4,1.6) if x<0 else Vector2(4.8,1.2),PI if x<0 else 0.0)
+	city.box(Vector3(73,1.75,386.82),Vector3(6.6,1.8,0.12),IRON,false)
+	city.picture("sign_undertow",Vector3(73,1.75,386.9),Vector2(6.4,1.6))
+	city.box(Vector3(73,-1.35,389.17),Vector3(5.0,1.4,0.12),IRON,false)
+	for x in [70.2,75.8]: city.box(Vector3(x,1.3,386.86),Vector3(0.14,2.6,0.14),IRON,false)
+	for x in [71.4,74.6]: city.box(Vector3(x,-0.4,389.1),Vector3(0.08,0.8,0.08),IRON,false)
 
-func bar_dress():
-	# THE LOW WATER is the warm, dense chamber at the end of the long tunnels.
-	city.box(Vector3(25,-3.55,384.0),Vector3(15.0,1.18,0.74),"kit_floorWood",false)
-	city.box(Vector3(25,-2.95,384.0),Vector3(15.3,0.12,0.90),"25252b",false)
-	for x in range(18,33,2):
-		street_piece("res://assets/Furniture/ApartmentFurniturePSX/props/bottle.glb",Vector3(x,-2.72,384.0),0.0)
-		city.box(Vector3(x,-1.55,384.2),Vector3(0.08,2.1,0.08),"e8aa68",false)
-	city.picture("sign_low_water",Vector3(25,-1.22,383.72),Vector2(7.8,1.8),PI)
-	for x in [18.2,21.8,25.4,29.0,32.6]:
-		street_piece("res://scenes/props/stool_red.tscn",Vector3(x,-4.12,385.15),0.0)
-	# Booths and a pool table sit away from the central through-route.
-	for x in [18.5,34.5]:
-		city.box(Vector3(x,-3.05,397.2),Vector3(5.0,1.1,1.0),"633b42",false)
-		city.box(Vector3(x,-2.42,397.2),Vector3(5.2,0.12,1.12),"c48b65",false)
-		street_piece("res://scenes/props/stool_red.tscn",Vector3(x-1.5,-4.12,395.9),PI)
-		street_piece("res://scenes/props/stool_red.tscn",Vector3(x+1.5,-4.12,395.9),PI)
-	street_piece("res://scenes/props/billiard_table.tscn",Vector3(29,-4.08,397.1),0.0)
-	for x in [38.0,40.5]: city.prop("arcade_cabinet",Vector3(x,-4.08,399),PI/2,null,false)
-	# A small caged stage gives the crowd a focal point without blocking either tunnel.
-	for x in [25.5,30.5]:
-		for z in [389.5,394.5]: city.box(Vector3(x,-2.25,z),Vector3(0.16,3.7,0.16),"242c31",false)
-	for z in [389.5,394.5]: city.box(Vector3(28,-0.45,z),Vector3(5.0,0.10,0.10),"242c31",false)
-	city.box(Vector3(28,-4.04,392),Vector3(5.2,0.14,4.9),"6f3f45",false)
-	city.picture("sign_low_water",Vector3(28,-1.55,389.35),Vector2(4.6,1.0),PI)
-	for at in [Vector3(20,-4.1,389.0),Vector3(23,-4.1,395.8),Vector3(31,-4.1,389.2)]:
-		city.prop("arcade_cabinet",at,PI/2,null,false)
-	light(Vector3(25,-1.0,385.7),"ff9d4c",2.2,8.0)
-	light(Vector3(34,-1.3,397),"49d9d2",2.0,8.0)
-	light(Vector3(28,-1.0,392),"ff5d9b",1.6,6.0)
-	street_piece("Props/Pallet",Vector3(39,-4.1,385.4),0.0)
-	street_piece("Props/Box02",Vector3(39,-3.72,385.4),0.0)
-	street_piece("Props/Box03",Vector3(40,-3.42,385.5),0.0)
+# A long wall piece from the old town. Its origin is one end, so centre it.
+func lean(key, x, z, yaw, wide := 1.0):
+	var mid = street.baked(key).get_aabb().get_center()*Vector3(wide,0,0)
+	street.still(key,Vector3(x,F-0.02,z)-mid.rotated(Vector3.UP,yaw),yaw,Vector3(wide,0.95,1),120)
 
-func street_piece(key: String, at: Vector3, yaw := 0.0):
-	return city.street.still(key,at,yaw,Vector3.ONE,125)
+# A roller door with a frame round it, on a wall that faces yaw.
+func shutter(x, z, yaw, wide := 1.0):
+	var at = Vector3(x,F,z)
+	var out = Vector3.BACK.rotated(Vector3.UP,yaw)
+	var w = 4.6*wide
+	street.still("res://scenes/props/industrial_door.tscn",at+out*0.08,yaw-PI/2,Vector3(1,0.62,w/9.66),120)
+	for part in [[0.0,3.32,w+0.4,0.26],[-w/2-0.1,1.6,0.2,3.3],[w/2+0.1,1.6,0.2,3.3]]:
+		city.box(at+Vector3(part[0],part[1],0.1).rotated(Vector3.UP,yaw),Vector3(part[2],part[3],0.24),IRON,false).rotation.y = yaw
+	city.box(at+out*0.3+Vector3.UP*3.6,Vector3(0.5,0.12,0.3),"uw_amber",false).rotation.y = yaw
 
-func stair_sign(at: Vector3, key: String, fallback: String, yaw: float):
-	city.box(at+Vector3(0,-0.58,0),Vector3(2.9,0.12,0.14),"242c31",false)
-	city.box(at+Vector3(-1.35,0,0),Vector3(0.12,2.2,0.12),"242c31",false)
-	city.box(at+Vector3(1.35,0,0),Vector3(0.12,2.2,0.12),"242c31",false)
-	if city.picture(key,at,Vector2(2.7,1.5),yaw)==null:
-		city.sign_at(at,fallback,city.GOLD,0.008,yaw)
+func door(x, z, yaw):
+	var at = Vector3(x,F,z)
+	var mid = street.baked("res://scenes/world/underground/sewer_door.tscn").get_aabb().get_center()*Vector3(1,0,0)
+	street.still("res://scenes/world/underground/sewer_door.tscn",at+Vector3(0,0,0.1).rotated(Vector3.UP,yaw)-mid.rotated(Vector3.UP,yaw),yaw)
+	city.box(at+Vector3(0,2.6,0.12).rotated(Vector3.UP,yaw),Vector3(0.44,0.16,0.2),"uw_teal" if int(x+z)%2 else "uw_amber",false).rotation.y = yaw
 
-func cable(a: Vector3, b: Vector3, color: String):
-	var mid = a.lerp(b,0.5)
-	var wire = city.box(mid,Vector3(0.035,0.035,a.distance_to(b)),color,false)
-	wire.look_at(b,Vector3.UP)
+# ---------------------------------------------------------------- the tunnels
 
-func light(at: Vector3, color: Color, energy: float, reach: float):
-	var lamp = OmniLight3D.new()
-	lamp.position = at
-	lamp.light_color = color
-	lamp.light_energy = energy
-	lamp.omni_range = reach
-	lamp.light_specular = 0.2
-	lamp.shadow_enabled = false
-	lamp.distance_fade_enabled = true
-	lamp.distance_fade_begin = reach*0.72
-	lamp.distance_fade_length = reach*0.28
-	city.district.add_child(lamp)
+func passages():
+	# Each run: its rectangle, and where the lamps change colour.
+	for r in TUNNELS:
+		var flat = r.size.x>r.size.y
+		var long = r.size.x if flat else r.size.y
+		var wide = r.size.y if flat else r.size.x
+		var mid = r.get_center()
+		var at = func(along, across, y): return Vector3(mid.x+along,y,mid.y+across) if flat else Vector3(mid.x+across,y,mid.y+along)
+		var size = func(along, high, across): return Vector3(along,high,across) if flat else Vector3(across,high,along)
+		var n = maxi(1,roundi(long/4.5))
+		for i in n:
+			var along = -long/2+(i+0.5)*long/n
+			# A steel rib, then a lamp between this one and the next.
+			city.box(at.call(along,0,CEIL-0.11),size.call(0.22,0.22,wide),IRON,false)
+			var tone = [WARM,"d8e6c0",TEAL][i%3]
+			var spot = at.call(along+long/n*0.42,0,CEIL-0.12)
+			city.box(spot,size.call(1.1,0.08,0.2),{WARM:"uw_amber",TEAL:"uw_teal"}.get(tone,"uw_white"),false)
+			var light = lamp(spot-Vector3.UP*0.5,tone,1.7,7.5)
+			if (i+int(mid.x))%4==1: shaky.append(light)
+		if long<8: continue
+		for s in [-1,1]:
+			pipe(at.call(-long/2,s*(wide/2-0.22),CEIL-0.35),at.call(long/2,s*(wide/2-0.22),CEIL-0.35),0.11,"6b3a2a" if s>0 else "4a5350")
+			pipe(at.call(-long/2,s*(wide/2-0.13),CEIL-0.72),at.call(long/2,s*(wide/2-0.13),CEIL-0.72),0.05,"3a3f40")
+		puddle(at.call(-long*0.2,0.5,0).x,at.call(-long*0.2,0.5,0).z,1.9,1.2)
+		puddle(at.call(long*0.3,-0.6,0).x,at.call(long*0.3,-0.6,0).z,1.3,1.6)
+	# Paint, always on a stretch of plain wall.
+	for row in [[48.2,390.03,0.0,1],[55.6,393.97,PI,3],[2.0,393.97,PI,2],[9.5,390.03,0.0,4]]:
+		city.picture("mural_%d" % row[3],Vector3(row[0],F+1.75,row[1]),Vector2(4.2,2.1),row[2])
+	for row in [[71.03,371.5,PI/2,2],[-4.03,401.0,-PI/2,1]]:
+		city.picture("mural_%d" % row[3],Vector3(row[0],F+1.75,row[1]),Vector2(4.2,2.1),row[2])
+	# Which way is out.
+	for row in [["sign_cinders_shaft",73.0,378.4,0.0],["sign_low_water",59.4,392.0,PI/2],["sign_low_water",-3.4,392.0,-PI/2],["sign_bloom_shaft",14.4,392.0,PI/2],["sign_undertow",43.6,392.0,-PI/2]]:
+		var at = Vector3(row[1],CEIL-0.55,row[2])
+		city.box(at,Vector3(2.1,0.56,0.08),IRON,false).rotation.y = row[3]
+		for s in [0.0,PI]: city.picture(row[0],at+Vector3(0,0,0.05).rotated(Vector3.UP,row[3]+s),Vector2(2.0,0.5),row[3]+s)
+	# Somebody sleeps here, somebody stores things there.
+	still(APT+"bed2.glb",-7.1,405.2,0.0)
+	still(APT+"bookStack.glb",-7.2,403.4,0.4)
+	still("res://scenes/props/cozy_lantern.tscn",-7.4,403.0,0.0)
+	lamp(Vector3(-7.0,F+0.8,403.2),WARM,1.0,4)
+	for row in [[86.2,361.0],[85.4,360.7],[78.4,364.4]]: still("Props/Box01",row[0],row[1],row[0])
+	still("Props/Box02",86.1,361.0,0.3,0.42)
+	for row in [[76.0,364.3],[12.6,390.6],[-13.3,411.4]]: thing("res://assets/Buildings/Physics_Props/prop_barrel.tscn",row[0],row[1],0.0)
+	for row in [[46.0,393.4],[6.0,390.6],[74.4,366.0]]: still("Props/TrashBag",row[0],row[1],row[0])
+	for at in [Vector3(52.5,F+0.02,391.2),Vector3(5.2,F+0.02,392.8),Vector3(73,F+0.02,369)]: city.piece("res://scenes/world/vfx/steam_vent.tscn",at)
+	city.people.crowd(Vector3(79.5,F+0.05,362.4),2,0.9,0.0,true)
+	city.people.crowd(Vector3(-6,F+0.05,397.5),2,0.8)
+
+func _process(_delta):
+	for n in shaky:
+		if is_instance_valid(n) and randf()<0.08: n.light_energy = randf_range(0.3,1.7)
+
+# ---------------------------------------------------------------- the bar
+
+func bar():
+	# Brick piers and beams carry the ceiling, clear of the way through.
+	for x in [20.6,29.0,37.4]:
+		for z in [388.8,395.2]:
+			city.box(Vector3(x,(F+CEIL)/2,z),Vector3(0.7,CEIL-F,0.7),"uw_brick")
+			city.box(Vector3(x,F+0.2,z),Vector3(0.86,0.4,0.86),IRON,false)
+		city.box(Vector3(x,CEIL-0.16,392),Vector3(0.36,0.32,19.9),IRON,false)
+	for z in [382.06,401.94]: city.box(Vector3(29,F+0.55,z),Vector3(27.9,1.1,0.1),"uw_boards",false)
+	# The counter. Rattle works behind it and faces the room.
+	city.box(Vector3(29,F+0.53,386.5),Vector3(11,1.06,0.8),"uw_boards")
+	city.box(Vector3(29,F+1.1,386.5),Vector3(11.3,0.08,1.05),IRON,false)
+	city.box(Vector3(29,F+0.16,386.94),Vector3(10.8,0.05,0.05),"uw_amber",false)
+	for i in 6: thing("res://assets/Furniture/KITCHEN/stool_red.glb",24.6+i*1.75,387.7,0.0)
+	for y in [1.25,1.85,2.45]:
+		city.box(Vector3(29,F+y,382.32),Vector3(8.6,0.06,0.42),"uw_boards",false)
+		city.box(Vector3(29,F+y-0.05,382.5),Vector3(8.6,0.03,0.03),"uw_teal",false)
+		for i in 17:
+			var key = ["res://assets/Furniture/CASINO/Whisky.glb",APT+"bottle.glb",APT+"bottle2.glb"][(i*7+int(y*4))%3]
+			still(key,25.0+i*0.5,382.34,i,y+0.03,1.5 if i*7%3==0 else 1.0)
+	for x in [22.9,35.1]: thing("res://assets/Furniture/KITCHEN/Fridge_Drinks.glb",x,382.7,0.0)
+	city.box(Vector3(29,CEIL-0.5,382.2),Vector3(6.4,0.02,0.1),"uw_amber",false)
+	city.picture("sign_low_water",Vector3(29,CEIL-0.5,382.62),Vector2(5.2,1.3),0.0)
+	city.people.post(&"sb_undertow_bar",Vector3(29,F+0.05,384.8),PI)
+	# Lamps between the beams, and light on the bottles.
+	for x in [16.8,24.8,33.2,41.2]:
+		for z in [384.4,392.0,399.6]:
+			city.box(Vector3(x,CEIL-0.05,z),Vector3(1.4,0.08,0.24),"uw_white" if z==392 else "uw_amber",false)
+			lamp(Vector3(x,CEIL-0.8,z),"ffe2b4" if z==392 else WARM,1.5,8.5)
+	for x in [26.6,31.4]: lamp(Vector3(x,F+2.5,383.4),"ffd9a0",1.8,4.5)
+	for x in [25.4,29.0,32.6]:
+		city.box(Vector3(x,CEIL-0.7,386.5),Vector3(0.03,1.2,0.03),IRON,false)
+		city.box(Vector3(x,CEIL-1.35,386.5),Vector3(0.4,0.16,0.4),"uw_amber",false)
+		lamp(Vector3(x,CEIL-1.7,386.7),WARM,1.7,5.5)
+	# The ring, in the south-west corner.
+	city.box(Vector3(20.5,F+0.2,398.6),Vector3(5.4,0.4,5.4),"uw_dark")
+	city.box(Vector3(20.5,F+0.42,398.6),Vector3(5.2,0.04,5.2),"8c8475",false)
+	for x in [18.0,23.0]:
+		for z in [396.1,401.1]: city.box(Vector3(x,F+1.05,z),Vector3(0.16,1.4,0.16),"af2328" if x==18.0 else "2a6f86")
+	for y in [0.95,1.3,1.65]:
+		for s in [-2.5,2.5]:
+			city.box(Vector3(20.5,F+y,398.6+s),Vector3(5,0.04,0.04),"d8cdb4",false)
+			city.box(Vector3(20.5+s,F+y,398.6),Vector3(0.04,0.04,5),"d8cdb4",false)
+	for s in [-1,1]: street.block(Vector3(20.5+s*2.6,F+1.0,398.6),Vector3(0.1,1.6,5.2),0.0)
+	for s in [-1,1]: street.block(Vector3(20.5,F+1.0,398.6+s*2.6),Vector3(5.2,1.6,0.1),0.0)
+	thing(APT+"chair3.glb",18.6,400.6,PI*0.75,0.44)
+	city.box(Vector3(20.5,CEIL-0.4,398.6),Vector3(1.6,0.12,1.6),"uw_white",false)
+	lamp(Vector3(20.5,CEIL-1.0,398.6),"ffe9c9",2.6,6.5)
+	city.picture("mural_4",Vector3(15.03,F+2.1,398.6),Vector2(5.0,2.5),PI/2)
+	# Pool, slots and booths.
+	thing("res://scenes/props/billiard_table.tscn",29.4,398.2,0.0)
+	city.box(Vector3(29.4,CEIL-0.95,398.2),Vector3(2.0,0.12,0.5),"uw_teal",false)
+	lamp(Vector3(29.4,CEIL-1.3,398.2),TEAL,2.2,6.0)
+	for i in 4: thing("res://assets/Furniture/CASINO/SlotMachine%d.glb" % (1+i%3),42.3,396.0+i*1.45,-PI/2)
+	lamp(Vector3(40.6,F+2.4,398.2),"ff5d9b",1.8,6.0)
+	for x in [27.4,32.6,37.0]:
+		thing("res://assets/Furniture/OFFICE/couches/couch_large_red.glb",x,401.1,PI)
+		thing("res://scenes/props/table_small.tscn",x,399.9 if x>28 and x<33 else 399.7,0.0)
+	for z in [383.6,385.2]: thing("arcade_cabinet",15.7,z,PI/2)
+	thing("res://scenes/props/soda_vending_machine.tscn",42.4,384.2,-PI/2)
+	thing("res://scenes/props/couch_large.tscn",40.4,382.8,0.0)
+	thing("res://scenes/props/table_small.tscn",40.4,384.6,0.0)
+	lamp(Vector3(40.0,F+2.4,385.4),WARM,1.3,5.5)
+	lamp(Vector3(17.5,F+2.4,385.4),TEAL,1.6,5.5)
+	for row in [["poster_1",42.97,388.0,-PI/2],["poster_3",15.03,388.2,PI/2],["poster_4",24.6,401.88,PI],["poster_2",35.0,401.88,PI]]:
+		city.picture(row[0],Vector3(row[1],F+1.95,row[2]),Vector2(0.95,1.42),row[3])
+	city.radio(Vector3(33.6,F+1.14,386.4))
+	city.people.crowd(Vector3(20.5,F+0.05,394.6),4,1.3)
+	city.people.crowd(Vector3(25.6,F+0.05,397.4),3,1.0)
+	city.people.crowd(Vector3(33.4,F+0.05,389.8),3,1.1)
+	city.people.crowd(Vector3(38.6,F+0.05,397.0),2,0.9)
+
+# ---------------------------------------------------------------- stair heads
+
+# A small brick house over each shaft, open to the north, and a sign at the pit's stairs.
+func heads():
+	for i in 2:
+		var r = SHAFTS[i]
+		var x = r.get_center().x
+		var z = r.position.y
+		for s in [-1,1]:
+			var side = x+s*(r.size.x/2+T/2)
+			city.box(Vector3(side,TOP+1.35,z+5),Vector3(T,2.7,10),"uw_brick")
+			city.box(Vector3(side,TOP+1.35,z-0.05),Vector3(0.5,2.7,0.5),"uw_brick")
+			city.box(Vector3(side,TOP+0.16,z+4.9),Vector3(0.44,0.32,10.4),"dt_kerb",false)
+			for along in [2.6,7.0]:
+				for t in [-1,1]: city.picture("cinders_glass",Vector3(side+t*(T/2+0.02),TOP+1.7,z+along),Vector2(2.4,0.9),t*PI/2)
+		city.box(Vector3(x,TOP+1.35,z+10+T/2),Vector3(r.size.x+2*T,2.7,T),"uw_brick")
+		city.box(Vector3(x,TOP+2.8,z+4.9),Vector3(r.size.x+1.4,0.2,11.4),"kit_capRoofMetal")
+		city.box(Vector3(x,TOP+2.98,z+4.9),Vector3(r.size.x+0.4,0.18,10.4),"kit_capRoofMetal",false)
+		city.box(Vector3(x,TOP+3.35,z-0.45),Vector3(4.7,1.24,0.14),IRON,false)
+		city.picture(["sign_cinders_shaft","sign_bloom_shaft"][i],Vector3(x,TOP+3.35,z-0.54),Vector2(4.5,1.12),PI)
+		for y in [z+1.2,z+5.0,z+8.6]:
+			city.box(Vector3(x,TOP+2.62,y),Vector3(0.9,0.1,0.24),"uw_amber",false)
+			lamp(Vector3(x,TOP+1.9 if y<z+6 else -1.6,y),[WARM,"d9a2ff"][i],1.9,6.5)
+	for row in [[64.0,378.4,PI],[82.0,405.6,0.0]]:
+		for s in [-1,1]: city.box(Vector3(row[0]+s*2.3,TOP+1.7,row[1]),Vector3(0.18,3.4,0.18),IRON)
+		city.box(Vector3(row[0],TOP+3.0,row[1]),Vector3(4.8,1.24,0.14),IRON,false)
+		for s in [0.0,PI]: city.picture("sign_undertow",Vector3(row[0],TOP+3.0,row[1])+Vector3(0,0,0.09).rotated(Vector3.UP,row[2]+s),Vector2(4.6,1.15),row[2]+s)
+		lamp(Vector3(row[0],TOP+2.0,row[1]),WARM,1.6,6)
+
+# ---------------------------------------------------------------- helpers
+
+# A game prop as one still mesh, its bottom on the floor.
+func still(key, x, z, yaw := 0.0, up := 0.0, grow := 1.0):
+	var n = street.still(key,Vector3(x,F+up,z),yaw,Vector3.ONE*grow,70)
+	n.position.y -= n.get_aabb().position.y*grow
+	return n
+
+# The same, centred, and too solid to walk through.
+func thing(key, x, z, yaw := 0.0, up := 0.0):
+	var n = still(key,x,z,yaw,up)
+	var b = n.get_aabb()
+	n.position -= (b.get_center()*Vector3(1,0,1)).rotated(Vector3.UP,yaw)
+	street.block(Vector3(x,F+up+b.size.y/2,z),b.size,yaw)
+	return n
+
+func lamp(at: Vector3, tone: String, energy: float, reach: float):
+	var n = OmniLight3D.new()
+	n.position = at
+	n.light_color = Color(tone)
+	n.light_energy = energy
+	n.omni_range = reach
+	n.light_specular = 0.3
+	n.distance_fade_enabled = true
+	n.distance_fade_begin = 45
+	n.distance_fade_length = 12
+	city.district.add_child(n)
+	return n
+
+func pipe(a: Vector3, b: Vector3, thick: float, tone: String):
+	var n = MeshInstance3D.new()
+	n.mesh = CylinderMesh.new()
+	n.mesh.top_radius = thick
+	n.mesh.bottom_radius = thick
+	n.mesh.height = a.distance_to(b)
+	n.mesh.radial_segments = 6
+	n.mesh.rings = 0
+	n.material_override = city.material(tone)
+	n.basis = Basis(Quaternion(Vector3.UP,(b-a).normalized()))
+	n.position = (a+b)/2
+	n.visibility_range_end = 90
+	city.district.add_child(n)
+
+func wire(a: Vector3, b: Vector3):
+	var last = a
+	for i in range(1,7):
+		var next = a.lerp(b,i/6.0)-Vector3.UP*0.5*sin(PI*i/6.0)
+		pipe(last,next,0.018,"17181c")
+		last = next
+
+func puddle(x, z, wide, deep):
+	for i in 3: # three overlapping ovals, so no edge is straight
+		var n = city.box(Vector3(x+[0,wide*0.35,-wide*0.2][i],F+0.012+i*0.004,z+[0,deep*0.25,-deep*0.3][i]),Vector3.ONE,"uw_wet",false)
+		n.mesh = CylinderMesh.new()
+		n.mesh.height = 0.004
+		n.mesh.radial_segments = 9
+		n.mesh.rings = 0
+		n.scale = Vector3(wide*[1.0,0.6,0.5][i],1,deep*[1.0,0.5,0.6][i])

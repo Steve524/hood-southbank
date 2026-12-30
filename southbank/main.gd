@@ -341,9 +341,7 @@ func shuttle(p, dest, title):
 			player.apply_owned_teleport(dest))
 
 func streets():
-	var asphalt = Rect2(-153,216,308,400)
-	for r in under.cut_rects(asphalt,under.asphalt_holes()):
-		box(Vector3(r.get_center().x,-0.25,r.get_center().y),Vector3(r.size.x,0.5,r.size.y),"dt_asphalt")
+	under.ground(Rect2(-153,216,308,400),-0.25,0.5,"dt_asphalt")
 	box(Vector3(146,-0.24,209.25),Vector3(16,0.5,13.5),"dt_asphalt")
 	# Keep the old town's back lots closed except at the opened wall.
 	box(Vector3(-7.5,1,216),Vector3(291,2.2,0.45),"dt_kerb")
@@ -354,9 +352,7 @@ func streets():
 	sign_at(Vector3(146,6.55,213.73),"S O U T H B A N K",GOLD,0.025)
 	sign_at(Vector3(146,6.55,214.27),"OLD TOWN   /   NORTH","ffffff",0.021,0.0)
 	# Back the perimeter with a second row, including the old town seam.
-	var underlay = Rect2(-249,183.5,500,433)
-	for r in under.cut_rects(underlay,under.underlay_holes(),0.35):
-		box(Vector3(r.get_center().x,-1.55,r.get_center().y),Vector3(r.size.x,2,r.size.y),"dt_pave",false).visibility_range_end = 0
+	under.ground(Rect2(-249,183.5,500,433),-1.55,2.0,"dt_pave",true)
 	for x in range(-151,134,19):
 		if x < -110 or x >= 58:
 			piece("Buildings/Building02",Vector3(x,0,214))
@@ -391,9 +387,7 @@ func tower(key, at, yaw := 0.0):
 	piece("Uptown/Buildings/"+key.get_slice("_",0)+"/"+key,at,yaw)
 
 func block(i, p):
-	var sidewalk = Rect2(p.x-18.5,p.z-18.5,37,37)
-	for r in under.cut_rects(sidewalk,under.sidewalk_holes(i)):
-		box(Vector3(r.get_center().x,p.y-0.12,r.get_center().y),Vector3(r.size.x,0.24,r.size.y),"dt_sidewalk")
+	under.ground(Rect2(p.x-18.5,p.z-18.5,37,37),0,0.24,"dt_sidewalk")
 	var kind = BLOCKS[i/6][i%6]
 	var shop = SHOPS.any(func(row): return row[0]==i)
 	for s in [-1,1]:

@@ -92,6 +92,7 @@ func dress(i, p):
 	taken = EVERY.duplicate()
 	taken.append_array(USED["park" if kind=="p" else kind])
 	if i==5: taken.append([14.0,-12.0,16.0,-7.2]) # the shuttle shelter
+	if i==22: taken.append_array([[-12.5,-17,-5.5,-13],[5.5,13,12.5,17],[-17,-6.5,-13,-1.5],[13,-6.5,17,-1.5]]) # ways into the Undertow
 	match kind:
 		"b":
 			for z in [0.6,9.8]: house(p,3,z,9.1,FLAT,16.02,false)
