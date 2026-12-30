@@ -13,7 +13,9 @@ const EXTRAS := ["FrontLip","RearLip","SideSkirt","Spoiler","Wheel_DeepDish","Wh
 const FLAT := 1.2 # a house pressed onto a wall that has room for no more
 const WARM := "ffc98a"
 # Ground already used in each kind of block, as x0, z0, x1, z1 from its centre.
-const EVERY := [[13.4,-15.6,14.6,-14.4],[-14.6,14.4,-13.4,15.6],[11.6,-15.5,12.4,-14.5],[-12.4,14.5,-11.6,15.5]]
+const EVERY := [[13.4,-15.6,14.6,-14.4],[-14.6,14.4,-13.4,15.6],[11.6,-15.5,12.4,-14.5],[-12.4,14.5,-11.6,15.5],
+	# lamp posts
+	[17.3,-12.6,18.5,-11.4],[17.3,11.4,18.5,12.6],[-18.5,-12.6,-17.3,-11.4],[-18.5,11.4,-17.3,12.6],[-7.6,-18.5,-6.4,-17.3],[-7.6,17.3,-6.4,18.5]]
 const YARD := [-9.4,-11.8,7.2,-3.2]
 const USED := {
 	"b":[[-15.9,-4.1,1.1,16.6],[2.5,-2.9,16.5,13.0],YARD,[3.5,14.4,6.5,16.6]],
@@ -29,7 +31,7 @@ const USED := {
 	"court":[[-11.3,-11.3,11.3,16.6],[-4,-17,4,-10]],
 	"cinders":[[-15,-16.5,14.5,13.6],[8.5,5,14.5,16.5]],
 	"bloom":[[-14,-17,9,9],[8,-6,17,16.6]],
-	"full":[[-16.85,-17.1,16.85,16.7],[-4.6,16.7,4.6,18.5]],
+	"full":[[-18.5,-18.5,18.5,18.5]],
 }
 # Kerb furniture: model, half length along the street, half depth, height if it
 # stops a player (0 if not), what else stands on or by it.
@@ -247,6 +249,7 @@ func lit():
 
 func put(p, k, name, along, far) -> bool:
 	var row = KIT[name]
+	if name=="tree": far = 17.5 # by the kerb, or the leaves grow into the houses
 	var at = spot(p,k,along,far)
 	if !claim(p,at,k,row[1],row[2]): return false
 	still(row[0],at,turn(k) if name!="tree" else dice.randf()*TAU)

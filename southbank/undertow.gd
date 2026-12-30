@@ -102,7 +102,7 @@ func dig():
 	flight(80,84,405,-1)
 	for r in SHAFTS: flight(r.position.x,r.end.x,r.position.y,1)
 	# The footbridge.
-	city.box(Vector3(73,TOP-0.11,388),Vector3(26.6,0.22,2.4),"dt_pave")
+	city.box(Vector3(73,TOP-0.11,388),Vector3(26,0.22,2.4),"dt_pave")
 
 # One side of a room: 0 north, 1 east, 2 south, 3 west.
 func edge(all, r: Rect2, side: int, open: bool, look: String):
@@ -130,10 +130,16 @@ func edge(all, r: Rect2, side: int, open: bool, look: String):
 func panel(all, side: int, line: float, a: float, b: float, low: float, high: float, look: String):
 	var flat = side%2==0
 	var y = line-T if side in [0,3] else line
-	var grown = Rect2(a-T,y,b-a+2*T,T) if flat else Rect2(y,a-T,T,b-a+2*T)
-	# Reach round the corner, unless that would stand in another room.
-	if all.is_empty() or all.any(func(o): return o.grow(-0.01).intersects(grown)):
-		grown = Rect2(a,y,b-a,T) if flat else Rect2(y,a,T,b-a)
+	# Reach round each corner, unless that end would stand in another room. There it
+	# stops a hair short, so two walls never share a face and flicker.
+	for s in [-1,1]:
+		var at = a-T if s<0 else b
+		var bit = Rect2(at,y,T,T) if flat else Rect2(y,at,T,T)
+		var clear = !all.is_empty() and !all.any(func(o): return o.grow(-0.01).intersects(bit))
+		var by = T if clear else -0.012
+		if s<0: a -= by
+		else: b += by
+	var grown = Rect2(a,y,b-a,T) if flat else Rect2(y,a,T,b-a)
 	city.box(Vector3(grown.get_center().x,(low+high)/2,grown.get_center().y),Vector3(grown.size.x,high-low,grown.size.y),look)
 
 # Steps down from the street, starting at z and going south (1) or north (-1).
@@ -192,7 +198,7 @@ func pit():
 	# Moth's stall by the west wall, and two more that opened round it.
 	for row in [[62.0,399.9,PI/2],[68.0,403.2,PI],[84.0,396.4,-PI/2]]:
 		thing("market_stall",row[0],row[1],row[2])
-	city.people.post(&"sb_undertow_vendor",Vector3(61.7,F+0.05,397.6),-PI/2)
+	city.people.post(&"sb_moth",Vector3(61.7,F+0.05,397.6),-PI/2)
 	# A pole in the middle of it all, with its wires going up and out.
 	still("Props/StreetLightPoll_5",76.4,392.6,0.0)
 	street.block(Vector3(76.4,F+3,392.6),Vector3(0.3,6,0.3),0.0)
