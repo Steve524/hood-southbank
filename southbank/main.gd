@@ -392,7 +392,7 @@ func block(i, p):
 	var shop = SHOPS.any(func(row): return row[0]==i)
 	for s in [-1,1]:
 		piece("res://scenes/world/neighborhood/props/street_lamp.tscn",p+Vector3(17.9*s,0,12*s),PI if s>0 else 0.0)
-		if i in [22,27]: continue # the pit, and the tower fills its block
+		if i in [22,27] or (i>=42 and s<0 and kind not in ["p","g"]): continue # the pit, the tower, the canal walk's planters
 		# On the kerb where a building reaches the corner, clear of the walkers.
 		var deep = kind not in ["p","g"] and i not in [16,20]
 		piece("ShopProps/UrbanTree",p+(Vector3(18.0*s,0,-18.0*s) if deep else Vector3(-14*s,0,15*s)))

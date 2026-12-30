@@ -263,8 +263,8 @@ func beds():
 	var top = 0.08+city.street.baked("ShopProps/PrepTable").get_aabb().size.y
 	still(HERBS+"Canabis_Jar_Full.glb",MID-0.7,3.7,0.0,top)
 	still(HERBS+"Canabis_Pot_Soil.glb",MID+0.7,3.7,0.0,top,0.6)
-	box(MID,2.25,Z1-0.18,3.5,1.85,0.1,IRON)
-	board = city.picture("poster_bloom_price",p+Vector3(MID,2.25,Z1-0.24),Vector2(3.35,1.7),PI)
+	box(MID,2.56,Z1-0.18,3.1,1.62,0.1,IRON)
+	board = city.picture("poster_bloom_price",p+Vector3(MID,2.56,Z1-0.24),Vector2(2.98,1.49),PI)
 	for s in [-1,1]:
 		box(MID+s*4.2,1.1,5.6,2.6,0.06,0.45,"nb_wood")
 		for i in 4: still(HERBS+("Canabis_Pot_Soil.glb" if (i+s)%2 else "Canabis_Jar_Full.glb"),MID+s*4.2-0.9+i*0.6,5.6,i,1.13,0.7 if (i+s)%2 else 1.0)

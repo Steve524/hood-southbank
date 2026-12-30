@@ -8,7 +8,9 @@ A map expansion for HOOD (Steam app 5165390, Godot 4.7, by AOZ). User-facing doc
 - `southbank/street.gd`: shopfront houses, parked cars, kerb furniture, night lights, the canal walk. `traffic.gd`: moving cars. `air.gd`: no fog indoors.
 - `southbank/towers.gd`: walk-in towers, flats, elevators, the penthouse.
 - `southbank/people.gd`: staff posts and talk menus, crowds. `crew_group.gd`: Cinders on a corner.
-- `southbank/cinders.gd`, `bloom.gd`, `circuit.gd`: delivery run, Night Bloom, street race.
+- `southbank/cinders.gd` (delivery run), `cinders_hq.gd` (their building, block 16), `bloom.gd` (Night Bloom and its greenhouse, block 20), `circuit.gd` (street race).
+- `southbank/undertow.gd`: the sunken street (block 22), tunnels and bar. Rooms are rectangles in constants at the top: walls and ground holes follow from them.
+- `southbank/pins.gd`: icons on the game's map and compass, and how close the map may zoom.
 - `southbank/assets/`: our own props, signs and murals, loaded at run time.
 - `tools/make_manifest.py`: writes `southbank/mod.json`. Edit names, lines, version and patches there, never in `mod.json`.
 - `footage/`, `docs/`: README and Workshop media.
@@ -19,6 +21,9 @@ A map expansion for HOOD (Steam app 5165390, Godot 4.7, by AOZ). User-facing doc
 - The `BAKE_BOX` patch is what lets NPCs walk here. New ground must stay inside it, and the grid under 30 million cells (0.15 m).
 - Co-op players build the district themselves. Fixed node names (`tick()`), seeded randomness, same order on every peer.
 - A joining player builds only ground and routes until their body has arrived. Heavy work before that breaks joining.
+- Ground goes through `under.ground()`, so the holes for the Undertow stay open. Never lay a plain `box()` over blocks 16, 20 or 22.
+- An archetype id ending in `_vendor` gets a map pin from the game that comes and goes with the NPC. Name ours without it.
+- `street.glow()` is off by day. Lights underground or indoors need their own `OmniLight3D`.
 - `yaw` 0 looks north (-Z), PI/2 west, PI south. Staff must face their customers.
 - Leave 1.5 m of clear floor inside a door: furniture boxes are grown before the walking map is baked.
 - The engine stops at 10,240 physics bodies and the city is close. Use `box()` or `solids()`, which share one body per block, not a body per prop.
