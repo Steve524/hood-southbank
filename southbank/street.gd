@@ -27,6 +27,7 @@ const USED := {
 	"park":[[-13.6,-13.6,13.6,13.6]],
 	"court":[[-11.3,-11.3,11.3,16.6],[-4,-17,4,-10]],
 	"cinders":[[-15,-16.5,14.5,13.6],[8.5,5,14.5,16.5]],
+	"bloom":[[-14,-14,10,14]],
 	"full":[[-17,-17.2,17,18.5]],
 }
 # Kerb furniture: model, half length along the street, half depth, height if it
@@ -84,7 +85,7 @@ func dress(i, p):
 	var kind = city.BLOCKS[i/6][i%6]
 	if city.SHOPS.any(func(row): return row[0]==i): kind = "shop"
 	elif i==16: kind = "cinders"
-	elif i==20: kind = "court"
+	elif i==20: kind = "bloom"
 	elif kind=="t": kind = "full"
 	elif i in [14,44]: kind = "foundry"
 	elif kind=="m": kind = "h"
