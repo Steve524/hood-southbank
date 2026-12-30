@@ -391,8 +391,13 @@ func block(i, p):
 	var shop = SHOPS.any(func(row): return row[0]==i)
 	for s in [-1,1]:
 		piece("res://scenes/world/neighborhood/props/street_lamp.tscn",p+Vector3(17.9*s,0,12*s),PI if s>0 else 0.0)
-		piece("ShopProps/UrbanTree",p+Vector3(-14*s,0,15*s))
-		piece("Props/TrashBin",p+Vector3(-12*s,0,15*s))
+		# These deep-footprint blocks already fill the sidewalk edge with a facade.
+		# A tree there cuts through the house mesh, so keep the lamp and bin but
+		# leave the doorway-side pavement open.
+		if kind not in ["b","w","d","l","c","m","h"] or i in [14,44]:
+			piece("ShopProps/UrbanTree",p+Vector3(-14*s,0,15*s))
+		if kind not in ["b","w","c"] or i in [14,44]:
+			piece("Props/TrashBin",p+Vector3(-12*s,0,15*s))
 	if i in [16,20]: return # cinders.gd and bloom.gd build these blocks
 	if shop:
 		if i in [5,12,21,29,42]: home("building_02",p+Vector3(10,0,6),PI)
@@ -467,7 +472,9 @@ func corner(key, at, yaw := 0.0):
 
 func yard(p, i):
 	var key = CORNERS[(i*7)%CORNERS.size()]
-	corner(key,p+Vector3(-3,0,-2.5),0.0)
+	# The corner scene is wide. Pull it two metres into the yard so its table
+	# and pallets do not cut through the Building04 facade.
+	corner(key,p+Vector3(-1,0,-2.5),0.0)
 	if key=="corner_homeless_nook": people.post(&"homeless",p+Vector3(-3,0.1,2.2),PI)
 	else: people.crowd(p+Vector3(-3,0.1,3),3,1.4)
 	# The game's wooden notice board, with a poster on each side.
