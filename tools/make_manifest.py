@@ -79,6 +79,12 @@ STAFF = {
         ["Eighty-five seconds. That's the number.", "Brake late or go home."],
         [("sb_race", "How do I race?")],
         {"sb_race": "Drive south under START and follow the gates. Under 115 seconds pays $150. Under 85 pays $240."}),
+    "sb_undertow_vendor": ("Moth", "1:beanie,2:trench_coat,3:jeans_dark", 1.68,
+        ["Coffee's hot. The tunnel isn't.", "You found the low road."],
+        ["Everything is technically imported.", "Keep your receipt. It is also technically real."], [], {}),
+    "sb_undertow_bar": ("Rattle", "2:suit_jacket_navy,3:jeans_dark", 1.79,
+        ["Low Water is open. Mind the ceiling.", "You want a drink or a secret?"],
+        ["No glass on the dance floor. There is no dance floor.", "The pipes knock when the city lies."], [], {}),
 }
 
 
