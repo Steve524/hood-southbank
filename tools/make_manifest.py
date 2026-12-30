@@ -36,7 +36,7 @@ STAFF = {
         ["Some flowers only sell at night.", "Close the door. The light hurts them."],
         [("sb_bloom", "Sell Night Bloom"), ("sb_florist_ask", "What are you buying?")],
         {"sb_bloom": "Pleasure. You were never here.",
-         "sb_florist_ask": "Night Bloom. Moss grows it at the garden two blocks west. I pay cash, more if the Cinders vouch for you."}),
+         "sb_florist_ask": "Night Bloom. Moss grows it in the greenhouse one block west. I pay cash, more if the Cinders vouch for you."}),
     "sb_dispatch": ("Rook", "1:bandana,2:track_jacket_red", 1.80,
         ["Red Line dispatch. You driving or loitering?", "Got a run if you've got wheels."],
         ["Three stops, no questions.", "Press, Freight, Court. In that order."],
@@ -79,6 +79,12 @@ STAFF = {
         ["Eighty-five seconds. That's the number.", "Brake late or go home."],
         [("sb_race", "How do I race?")],
         {"sb_race": "Drive south under START and follow the gates. Under 115 seconds pays $150. Under 85 pays $240."}),
+    "sb_moth": ("Moth", "1:beanie,2:trench_coat,3:jeans_dark", 1.68,
+        ["Coffee's hot. The tunnel isn't.", "You found the low road."],
+        ["Everything is technically imported.", "Keep your receipt. It is also technically real."], [], {}),
+    "sb_undertow_bar": ("Rattle", "2:suit_jacket_navy,3:jeans_dark", 1.79,
+        ["Low Water is open. Mind the ceiling.", "You want a drink or a secret?"],
+        ["No glass on the dance floor. There is no dance floor.", "The pipes knock when the city lies."], [], {}),
 }
 
 
@@ -112,8 +118,8 @@ GANG = '''const GANGS := {
 	},'''
 
 manifest = {
-    "id": "southbank", "name": "Southbank", "author": "Steven", "version": "2.1.0",
-    "description": "A second district south of town: towers you can walk into, flats to rob or buy, shops with real owners, the Cinders crew, Night Bloom and street races. Open Southbank on your phone for directions.",
+    "id": "southbank", "name": "Southbank", "author": "Steven", "version": "3.0.0",
+    "description": "A second district south of town: walk-in towers, flats to rob or buy, shops with real owners, the Undertow below the streets, the Cinders headquarters, the Night Bloom greenhouse and street races. Every place is on your map.",
     "entry": "main.gd", "kind": "gameplay", "mod_api": 1, "game_version": "0.14.38",
     "tags": ["Items", "Characters", "World"],
     "workshop_id": 3864284561,

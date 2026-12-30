@@ -13,7 +13,9 @@ const EXTRAS := ["FrontLip","RearLip","SideSkirt","Spoiler","Wheel_DeepDish","Wh
 const FLAT := 1.2 # a house pressed onto a wall that has room for no more
 const WARM := "ffc98a"
 # Ground already used in each kind of block, as x0, z0, x1, z1 from its centre.
-const EVERY := [[13.4,-15.6,14.6,-14.4],[-14.6,14.4,-13.4,15.6],[11.6,-15.5,12.4,-14.5],[-12.4,14.5,-11.6,15.5]]
+const EVERY := [[13.4,-15.6,14.6,-14.4],[-14.6,14.4,-13.4,15.6],[11.6,-15.5,12.4,-14.5],[-12.4,14.5,-11.6,15.5],
+	# lamp posts
+	[17.3,-12.6,18.5,-11.4],[17.3,11.4,18.5,12.6],[-18.5,-12.6,-17.3,-11.4],[-18.5,11.4,-17.3,12.6],[-7.6,-18.5,-6.4,-17.3],[-7.6,17.3,-6.4,18.5]]
 const YARD := [-9.4,-11.8,7.2,-3.2]
 const USED := {
 	"b":[[-15.9,-4.1,1.1,16.6],[2.5,-2.9,16.5,13.0],YARD,[3.5,14.4,6.5,16.6]],
@@ -21,12 +23,15 @@ const USED := {
 	"h":[[-15.1,-14.9,0.6,-0.8],[-0.6,0.8,15.1,14.7],[-0.4,-11.8,16.2,-4],[-13.6,0.8,-1.0,15.4]],
 	"d":[[-16.3,-13.4,16.3,12.7],[-7.5,-16.5,7.5,16.5]],
 	"l":[[-14.7,-13.7,14.7,13.4],[2.2,-16.6,5.8,-13.7]],
-	"foundry":[[-14.7,-15.2,14.7,13.4],[-5,-18,10,-13]],
+	"foundry":[[-15.8,-15.2,15.8,14],[-5,-18,10,-13]],
 	"c":[[-12,-6.8,12,15.4],[-5.6,-16.4,5.6,-8.9],[-10.8,-15.8,-7.2,-12.2]],
-	"shop":[[-8.5,-14.9,8.5,5.0],[-9,5.0,10,15.5],[-15,-16,-11,-13],[-13.6,-4.6,-12.4,-3.4],[12.4,-4.6,13.6,-3.4]],
+	# Keep the three-metre north-facing shop entrance clear of kerb furniture.
+	"shop":[[-8.5,-14.9,8.5,5.0],[-9,5.0,10,15.5],[-15,-16,-11,-13],[-13.6,-4.6,-12.4,-3.4],[12.4,-4.6,13.6,-3.4],[-2.0,-17.0,2.0,-12.0]],
 	"park":[[-13.6,-13.6,13.6,13.6]],
 	"court":[[-11.3,-11.3,11.3,16.6],[-4,-17,4,-10]],
-	"full":[[-17,-17.2,17,18.5]],
+	"cinders":[[-15,-16.5,14.5,13.6],[8.5,5,14.5,16.5]],
+	"bloom":[[-14,-17,9,9],[8,-6,17,16.6]],
+	"full":[[-18.5,-18.5,18.5,18.5]],
 }
 # Kerb furniture: model, half length along the street, half depth, height if it
 # stops a player (0 if not), what else stands on or by it.
@@ -82,7 +87,8 @@ func dress(i, p):
 	dice.seed = 4100+i*77
 	var kind = city.BLOCKS[i/6][i%6]
 	if city.SHOPS.any(func(row): return row[0]==i): kind = "shop"
-	elif i in [16,20]: kind = "court"
+	elif i==16: kind = "cinders"
+	elif i==20: kind = "bloom"
 	elif kind=="t": kind = "full"
 	elif i in [14,44]: kind = "foundry"
 	elif kind=="m": kind = "h"
@@ -90,6 +96,7 @@ func dress(i, p):
 	taken = EVERY.duplicate()
 	taken.append_array(USED["park" if kind=="p" else kind])
 	if i==5: taken.append([14.0,-12.0,16.0,-7.2]) # the shuttle shelter
+	if i==22: taken.append_array([[-12.5,-17,-5.5,-13],[5.5,13,12.5,17],[-17,-6.5,-13,-1.5],[13,-6.5,17,-1.5]]) # ways into the Undertow
 	match kind:
 		"b":
 			for z in [0.6,9.8]: house(p,3,z,9.1,FLAT,16.02,false)
@@ -140,8 +147,9 @@ func dress(i, p):
 			for k in [1,3]:
 				for z in [-9.0,-4.6]: window(p,k,z,8.52)
 		"full":
-			for k in [0,1,3]:
-				for a in [-10.5,-3.5,3.5,10.5]: window(p,k,a+(0.0 if k==0 else -0.6),17.12 if k==0 else 16.88)
+			# Grazing light on the tower's recessed stone bays.
+			for a in [-10,0,10]:
+				for k in [0,1,3]: glow(spot(p,k,a,17.6)+Vector3.UP*2.8,WARM,1.1,5.5)
 	await city.pace()
 	if !is_instance_valid(city.district): return
 	# Furniture between the buildings and the walkers.
@@ -241,6 +249,7 @@ func lit():
 
 func put(p, k, name, along, far) -> bool:
 	var row = KIT[name]
+	if name=="tree": far = 17.5 # by the kerb, or the leaves grow into the houses
 	var at = spot(p,k,along,far)
 	if !claim(p,at,k,row[1],row[2]): return false
 	still(row[0],at,turn(k) if name!="tree" else dice.randf()*TAU)

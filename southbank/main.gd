@@ -42,6 +42,8 @@ var people
 var air
 var traffic
 var street
+var under
+var pins
 var folder := ""
 var ticks := 0
 var paced := false
@@ -59,7 +61,9 @@ func _mod_init(hood, mod):
 	traffic = load("res://mods/southbank/traffic.gd").new()
 	add_child(traffic)
 	street = load("res://mods/southbank/street.gd").new()
-	for part in [towers, people, air, street]:
+	under = load("res://mods/southbank/undertow.gd").new()
+	pins = load("res://mods/southbank/pins.gd").new()
+	for part in [towers, people, air, street, under, pins]:
 		add_child(part)
 		part.setup(self)
 	for part in [bloom, cinders]:
@@ -126,6 +130,7 @@ func build(world):
 	ticks = 0
 	people.clear(world)
 	streets()
+	under.dig()
 	circuit.place()
 	for i in 48: paths(world, i, center(i))
 	while paced and is_instance_valid(district) and !api.player(): await get_tree().process_frame
@@ -141,13 +146,12 @@ func build(world):
 		venue(shop, center(shop[0]))
 		await pace()
 		if !is_instance_valid(district): return
-	bloom.place(district, center(20))
-	cinders.place(district, center(16))
-	people.post(&"sb_boss",center(16)+Vector3(0,0.1,5.2),0.0)
-	people.crowd(center(16)+Vector3(-6,0.1,0),4,1.6,0.0,true)
-	people.crowd(center(16)+Vector3(6,0.1,1),3,1.3,0.0,true)
-	people.post(&"sb_garden",center(20)+Vector3(0,0.1,7.1),0.0)
-	people.crowd(center(20)+Vector3(0,0.1,-7),3,1.2)
+	await under.place()
+	if !is_instance_valid(district): return
+	await bloom.place(district, center(20))
+	if !is_instance_valid(district): return
+	await cinders.place(district, center(16))
+	if !is_instance_valid(district): return
 	people.post(&"sb_racer",Vector3(9,0.1,291),PI/2)
 	people.crowd(Vector3(10.5,0.1,295),4,1.5)
 	people.crowd(STOP+Vector3(3,0,2),3,1.0)
@@ -157,6 +161,7 @@ func build(world):
 	shuttle(HOME, STOP + Vector3(-2,0.15,0), "SOUTHBANK")
 	shuttle(STOP, HOME + Vector3(-2,0.15,0), "OLD TOWN")
 	towers.list_penthouse()
+	pins.place()
 	api.log_info("Southbank ready / 48 blocks / %d staff / built %s" % [people.posts.size(),"paced" if paced else "at once"], "southbank")
 
 func pace():
@@ -213,7 +218,8 @@ func box(at: Vector3, size: Vector3, color: String, solid := true):
 		hit.shape.size = size
 		hit.position = at
 		solids(at).add_child(hit)
-	else: mesh.visibility_range_end = 105
+	# Lawns and courts are thin and wide: they stay, or the map shows bare blocks.
+	elif size.y>0.3 or minf(size.x,size.z)<6: mesh.visibility_range_end = 105
 	district.add_child(mesh)
 	return mesh
 
@@ -335,7 +341,7 @@ func shuttle(p, dest, title):
 			player.apply_owned_teleport(dest))
 
 func streets():
-	box(Vector3(1,-0.25,416),Vector3(308,0.5,400),"dt_asphalt")
+	under.ground(Rect2(-153,216,308,400),-0.25,0.5,"dt_asphalt")
 	box(Vector3(146,-0.24,209.25),Vector3(16,0.5,13.5),"dt_asphalt")
 	# Keep the old town's back lots closed except at the opened wall.
 	box(Vector3(-7.5,1,216),Vector3(291,2.2,0.45),"dt_kerb")
@@ -346,7 +352,7 @@ func streets():
 	sign_at(Vector3(146,6.55,213.73),"S O U T H B A N K",GOLD,0.025)
 	sign_at(Vector3(146,6.55,214.27),"OLD TOWN   /   NORTH","ffffff",0.021,0.0)
 	# Back the perimeter with a second row, including the old town seam.
-	box(Vector3(1,-1.55,400),Vector3(500,2,433),"dt_pave",false).visibility_range_end = 0
+	under.ground(Rect2(-249,183.5,500,433),-1.55,2.0,"dt_pave",true)
 	for x in range(-151,134,19):
 		if x < -110 or x >= 58:
 			piece("Buildings/Building02",Vector3(x,0,214))
@@ -381,16 +387,17 @@ func tower(key, at, yaw := 0.0):
 	piece("Uptown/Buildings/"+key.get_slice("_",0)+"/"+key,at,yaw)
 
 func block(i, p):
-	box(p-Vector3.UP*0.12,Vector3(37,0.24,37),"dt_sidewalk")
+	under.ground(Rect2(p.x-18.5,p.z-18.5,37,37),0,0.24,"dt_sidewalk")
 	var kind = BLOCKS[i/6][i%6]
 	var shop = SHOPS.any(func(row): return row[0]==i)
 	for s in [-1,1]:
 		piece("res://scenes/world/neighborhood/props/street_lamp.tscn",p+Vector3(17.9*s,0,12*s),PI if s>0 else 0.0)
-		piece("ShopProps/UrbanTree",p+Vector3(-14*s,0,15*s))
-		piece("Props/TrashBin",p+Vector3(-12*s,0,15*s))
-	if i==16 or i==20:
-		home("building_01",p+Vector3(5,0,10.2),PI)
-		return
+		if i in [22,27] or (i>=42 and s<0 and kind not in ["p","g"]): continue # the pit, the tower, the canal walk's planters
+		# On the kerb where a building reaches the corner, clear of the walkers.
+		var deep = kind not in ["p","g"] and i not in [16,20]
+		piece("ShopProps/UrbanTree",p+(Vector3(18.0*s,0,-18.0*s) if deep else Vector3(-14*s,0,15*s)))
+		piece("Props/TrashBin",p+(Vector3(14*s,0,-18.0*s) if deep else Vector3(-12*s,0,15*s)))
+	if i in [16,20]: return # cinders.gd and bloom.gd build these blocks
 	if shop:
 		if i in [5,12,21,29,42]: home("building_02",p+Vector3(10,0,6),PI)
 		else: piece("Buildings/Building02",p+Vector3(10,0,6),PI)
@@ -415,7 +422,7 @@ func block(i, p):
 			if i in [14,44]:
 				var key = "Foundry" if i==14 else "FoundrySouth"
 				await towers.raise(key,{"scene":"CastIronLoft/CastIronLoft_"+("green" if i==14 else "cream"),"at":p+Vector3(0,0,-12),"yaw":PI,
-					"half":12.0,"front":0.0,"depth":24.0,"floors":4,"sign":"tower_foundry","stone":"4b2a25","tint":Color(0.94,0.9,0.86),"pent":0})
+					"half":12.0,"front":0.0,"depth":24.0,"floors":4,"sign":"tower_foundry","stone":"kit_wallBrick","tint":Color(0.94,0.9,0.86),"pent":0})
 				people.post(&"sb_super",p+Vector3(-7.4,0.15,-5),-PI/2)
 				people.crowd(p+Vector3(3,0.12,-6.5),2,0.9)
 				people.crowd(p+Vector3(8,0.1,-15),3,1.1)
@@ -424,10 +431,10 @@ func block(i, p):
 				people.crowd(p+Vector3(4,0.1,-15),2,0.9)
 		"t":
 			await towers.raise("CanalHeights",{"scene":"DecoTower/DecoTower_120","at":p+Vector3(0,0,16),"yaw":0.0,
-				"half":16.25,"front":-1.5,"depth":31.0,"floors":5,"sign":"tower_canal_heights","stone":"3a3f42","tint":Color.WHITE,"pent":46.0,"pent_front":-2.5})
+				"half":16.25,"front":-1.5,"depth":31.0,"floors":5,"sign":"tower_canal_heights","stone":"kit_wallMarble","tint":Color.WHITE,"pent":46.0,"pent_front":-2.5})
 			people.post(&"sb_concierge",p+Vector3(7.4,0.15,7.5),PI/2)
 			people.crowd(p+Vector3(-5,0.12,8),3,1.1)
-			people.crowd(p+Vector3(9,0.1,17.2),2,0.9)
+			people.crowd(p+Vector3(14.6,0.1,17.5),2,0.5) # clear of the parked cars
 		"p","g": park(i,p)
 		"m","h":
 			piece("Buildings/Building04",p+Vector3(-15,0,-1),0.0)
@@ -464,7 +471,9 @@ func corner(key, at, yaw := 0.0):
 
 func yard(p, i):
 	var key = CORNERS[(i*7)%CORNERS.size()]
-	corner(key,p+Vector3(-3,0,-2.5),0.0)
+	# The corner scene is wide. Pull it two metres into the yard so its table
+	# and pallets do not cut through the Building04 facade.
+	corner(key,p+Vector3(-1,0,-2.5),0.0)
 	if key=="corner_homeless_nook": people.post(&"homeless",p+Vector3(-3,0.1,2.2),PI)
 	else: people.crowd(p+Vector3(-3,0.1,3),3,1.4)
 	# The game's wooden notice board, with a poster on each side.
@@ -474,6 +483,8 @@ func yard(p, i):
 	picture("poster_%d" % (1+(i+1)%4),at+Vector3(0,2.2,-0.07),Vector2(0.9,1.35),PI)
 
 func park(i, p):
+	if i==22:
+		return # The Undertow pit owns this block's entire interior.
 	box(p,Vector3(27,0.08,27),"grass" if i not in [18,32] else "dt_pave",false)
 	for x in [-12,12]:
 		for z in [-12,12]: piece("ShopProps/UrbanTree",p+Vector3(x,0,z))
@@ -635,7 +646,7 @@ func venue(shop, p):
 	var staff = STAFF[title]
 	people.post(staff[0],q+Vector3(0,0.12,4.0),0.0)
 	if !picture("menu_"+title.to_lower().replace(" ","_"),q+Vector3(0,2.75,5.78),Vector2(3.6,1.8),PI):
-		sign_at(q+Vector3(0,2.6,5.8),staff[1],"fff3bf",0.007)
+		sign_at(q+Vector3(0,2.6,5.76),staff[1],"fff3bf",0.007)
 	if staff[2]!="": prop(staff[2],q+Vector3(-4.2 if staff[2]!="espresso_bar" else 1.0,0.0 if staff[2]!="espresso_bar" else 1.17,4.9 if staff[2]!="espresso_bar" else 2.5),PI)
 	if stock=="soda_can":
 		for x in [-7.6,-6.7]: prop("arcade_cabinet",q+Vector3(x,0,-4.6+(x+7.6)*0.1),0.0)

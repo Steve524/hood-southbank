@@ -40,6 +40,11 @@ func where():
 	for shop in city.SHOPS: # open boxes built by venue()
 		var q = (eye-city.center(shop[0])-Vector3(0,2,-6)).abs()
 		if q.x<8.2 and q.y<2.0 and q.z<5.9: return shop
+	for venue in [city.cinders,city.bloom,city.under]:
+		var boxes = venue.get("rooms")
+		if boxes is Array:
+			for aabb in boxes:
+				if aabb is AABB and aabb.has_point(eye): return venue
 	return null
 
 func swap():
