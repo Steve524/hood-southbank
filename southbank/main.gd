@@ -646,7 +646,7 @@ func venue(shop, p):
 	var staff = STAFF[title]
 	people.post(staff[0],q+Vector3(0,0.12,4.0),0.0)
 	if !picture("menu_"+title.to_lower().replace(" ","_"),q+Vector3(0,2.75,5.78),Vector2(3.6,1.8),PI):
-		sign_at(q+Vector3(0,2.6,5.8),staff[1],"fff3bf",0.007)
+		sign_at(q+Vector3(0,2.6,5.76),staff[1],"fff3bf",0.007)
 	if staff[2]!="": prop(staff[2],q+Vector3(-4.2 if staff[2]!="espresso_bar" else 1.0,0.0 if staff[2]!="espresso_bar" else 1.17,4.9 if staff[2]!="espresso_bar" else 2.5),PI)
 	if stock=="soda_can":
 		for x in [-7.6,-6.7]: prop("arcade_cabinet",q+Vector3(x,0,-4.6+(x+7.6)*0.1),0.0)

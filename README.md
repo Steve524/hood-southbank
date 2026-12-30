@@ -21,6 +21,8 @@ Head past the southeast gas station and through the arch, or take the free shutt
 | ![Night Bloom greenhouse](footage/garden.gif) | ![Block party](footage/party.gif) |
 | ![Street market](footage/market.gif) | ![Cinders Court](footage/cinders.gif) |
 
+![Every Southbank place on the game's map](docs/map.jpg)
+
 ## Get it
 
 [Subscribe on the Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3864284561) once the HOOD team has approved it, or install it by hand:

@@ -170,12 +170,18 @@ func glasshouse():
 		for x in [-4.6,2.6]: box(x,y,Z0,4.7,0.06,0.09,IRON)
 	box(MID,2.66,Z0,2.4,0.1,0.16,IRON)
 	box(MID,3.02,Z0,2.3,0.64,0.05,"nb_glass")
-	# Two door leaves, folded back against the glass.
+	# Two glass doors, hinged on the doorway's posts and standing open along the path.
 	for s in [-1,1]:
-		var leaf = box(MID+s*1.95,1.35,Z0-0.42,1.25,2.4,0.05,"nb_glass")
-		leaf.rotation.y = -s*0.35
-		for y in [0.2,1.3,2.5]: box(MID+s*1.95,y,Z0-0.42,1.3,0.08,0.09,IRON).rotation.y = -s*0.35
-		for x in [-0.62,0.62]: city.box(p+Vector3(MID+s*1.95,1.35,Z0-0.42)+Vector3(x,0,0).rotated(Vector3.UP,-s*0.35),Vector3(0.08,2.4,0.09),IRON,false).rotation.y = -s*0.35
+		var hinge = Vector3(MID+s*1.2,0,Z0-0.09)
+		var out = Vector3(s*0.17,0,-0.985)
+		var yaw = atan2(-out.z,out.x)
+		var part = func(along, y, wide, high, thick, look): box(hinge.x+out.x*along,y,hinge.z+out.z*along,wide,high,thick,look).rotation.y = yaw
+		part.call(0.58,1.35,1.0,2.36,0.03,"nb_glass")
+		for along in [0.05,1.11]: part.call(along,1.35,0.1,2.5,0.08,IRON)
+		for y in [0.17,1.05,2.55]: part.call(0.58,y,0.96,0.14 if y<1 else 0.09,0.07,IRON)
+		part.call(1.0,1.3,0.05,0.34,0.16,"c8a55a")
+		for y in [0.45,2.25]: box(hinge.x,y,hinge.z+0.03,0.1,0.16,0.1,"c8a55a")
+		city.street.block(p+hinge+out*0.58+Vector3.UP*1.35,Vector3(1.16,2.5,0.08),yaw)
 	# The roof: glass, rafters on the slope, a ridge with a finial at each end.
 	var half = (X1-X0)/2
 	var tilt = atan2(RIDGE-EAVES,half)
