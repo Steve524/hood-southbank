@@ -391,13 +391,15 @@ func block(i, p):
 	var shop = SHOPS.any(func(row): return row[0]==i)
 	for s in [-1,1]:
 		piece("res://scenes/world/neighborhood/props/street_lamp.tscn",p+Vector3(17.9*s,0,12*s),PI if s>0 else 0.0)
-		# These deep-footprint blocks already fill the sidewalk edge with a facade.
-		# A tree there cuts through the house mesh, so keep the lamp and bin but
-		# leave the doorway-side pavement open.
-		if kind not in ["b","w","d","l","c","m","h"] or i in [14,44]:
-			piece("ShopProps/UrbanTree",p+Vector3(-14*s,0,15*s))
-		if kind not in ["b","w","c"] or i in [14,44]:
-			piece("Props/TrashBin",p+Vector3(-12*s,0,15*s))
+		var tree_at = p+Vector3(-14*s,0,15*s)
+		var bin_at = p+Vector3(-12*s,0,15*s)
+		# Deep footprints fill the inner curb corner. Use the opposite sidewalk
+		# corner there so the street stays dressed without cutting through a wall.
+		if kind in ["b","w","d","l","c","m","h"] and i not in [14,44]:
+			tree_at = p+Vector3(17*s,0,-17*s)
+			bin_at = p+Vector3(14*s,0,-17*s)
+		piece("ShopProps/UrbanTree",tree_at)
+		piece("Props/TrashBin",bin_at)
 	if i in [16,20]: return # cinders.gd and bloom.gd build these blocks
 	if shop:
 		if i in [5,12,21,29,42]: home("building_02",p+Vector3(10,0,6),PI)
