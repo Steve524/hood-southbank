@@ -392,9 +392,11 @@ func block(i, p):
 	var shop = SHOPS.any(func(row): return row[0]==i)
 	for s in [-1,1]:
 		piece("res://scenes/world/neighborhood/props/street_lamp.tscn",p+Vector3(17.9*s,0,12*s),PI if s>0 else 0.0)
-		if i!=22:
-			piece("ShopProps/UrbanTree",p+Vector3(-14*s,0,15*s))
-			piece("Props/TrashBin",p+Vector3(-12*s,0,15*s))
+		if i in [22,27]: continue # the pit, and the tower fills its block
+		# On the kerb where the building reaches the corner, clear of the walkers.
+		var deep = kind in ["b","w","d","l","c","m","h"] and !shop
+		piece("ShopProps/UrbanTree",p+(Vector3(18.0*s,0,-18.0*s) if deep else Vector3(-14*s,0,15*s)))
+		piece("Props/TrashBin",p+(Vector3(14*s,0,-18.0*s) if deep else Vector3(-12*s,0,15*s)))
 	if i in [16,20]: return # cinders.gd and bloom.gd build these blocks
 	if shop:
 		if i in [5,12,21,29,42]: home("building_02",p+Vector3(10,0,6),PI)
@@ -428,10 +430,6 @@ func block(i, p):
 				tower("CastIronLoft_green" if i%2 else "CastIronLoft_cream",p+Vector3(0,0,-12),PI)
 				people.crowd(p+Vector3(4,0.1,-15),2,0.9)
 		"t":
-			# The standard trees and bins at (+/-14, +/-15) land inside this tower.
-			for prop_node in district.get_children().slice(-6):
-				if prop_node.name.begins_with("UrbanTree_") or prop_node.name.begins_with("TrashBin_"):
-					prop_node.free()
 			await towers.raise("CanalHeights",{"scene":"DecoTower/DecoTower_120","at":p+Vector3(0,0,16),"yaw":0.0,
 				"half":16.25,"front":-1.5,"depth":31.0,"floors":5,"sign":"tower_canal_heights","stone":"kit_wallMarble","tint":Color.WHITE,"pent":46.0,"pent_front":-2.5})
 			people.post(&"sb_concierge",p+Vector3(7.4,0.15,7.5),PI/2)
@@ -473,7 +471,9 @@ func corner(key, at, yaw := 0.0):
 
 func yard(p, i):
 	var key = CORNERS[(i*7)%CORNERS.size()]
-	corner(key,p+Vector3(-3,0,-2.5),0.0)
+	# The corner scene is wide. Pull it two metres into the yard so its table
+	# and pallets do not cut through the Building04 facade.
+	corner(key,p+Vector3(-1,0,-2.5),0.0)
 	if key=="corner_homeless_nook": people.post(&"homeless",p+Vector3(-3,0.1,2.2),PI)
 	else: people.crowd(p+Vector3(-3,0.1,3),3,1.4)
 	# The game's wooden notice board, with a poster on each side.
