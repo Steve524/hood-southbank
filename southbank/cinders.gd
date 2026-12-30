@@ -6,6 +6,7 @@ const TAG := &"sb_red_tag"
 const PARCEL := &"sb_red_parcel"
 var gangs
 var cash
+var rooms: Array[AABB] = []
 
 func setup(hood, mod):
 	gangs = hood.autoload("Gangs")
@@ -18,41 +19,11 @@ func setup(hood, mod):
 			"description":"Cinders freight. Follow the delivery route posted at Cinders Court.",
 			"max_stack":1,"buy_price":0},mod.id)
 
-func place(world, p):
-	var city = get_parent()
-	var red = "b22829"
-	city.box(p,Vector3(22,0.08,22),"dt_pave",false)
-	for x in [-8,8]:
-		city.box(p+Vector3(x,0.06,0),Vector3(0.25,0.025,21),red,false)
-		city.box(p+Vector3(x,0.06,7),Vector3(5,0.025,0.25),red,false)
-	for s in [-1,1]:
-		city.box(p+Vector3(10.8*s,0.55,0),Vector3(0.4,1.1,22),"dt_kerb")
-		city.box(p+Vector3(6.5*s,0.55,-10.8),Vector3(8.8,1.1,0.4),red)
-		city.box(p+Vector3(5*s,1.7,5),Vector3(0.25,3.4,0.25),red)
-		city.piece("Props/Pallet",p+Vector3(7*s,0,6))
-		city.piece("Props/TrashBag",p+Vector3(8*s,0,7))
-		city.piece("ShopProps/CafeTable",p+Vector3(7*s,0,-4))
-	city.box(p+Vector3(0,3.6,5),Vector3(11,0.3,5),red)
-	city.box(p+Vector3(0,3.5,2.5),Vector3(11,1,0.2),red)
-	city.sign_at(p+Vector3(0,3.5,2.38),"THE CINDERS","fffaf0")
-	city.box(p+Vector3(0,1.5,7),Vector3(10,3,0.25),"261d20")
-	city.sign_at(p+Vector3(0,2.1,6.85),"RED LINE   >   THE PRESS   >   WEST FREIGHT\nRETURN HERE FOR CASH + RESPECT","ffcb96",0.006)
-	city.piece("ShopProps/PrepTable",p+Vector3(0,0,4))
-	var lamp = OmniLight3D.new()
-	lamp.position = p+Vector3(0,3.0,4.2)
-	lamp.light_color = Color("ffcf9e")
-	lamp.omni_range = 7
-	lamp.light_energy = 1.6
-	lamp.distance_fade_enabled = true
-	lamp.distance_fade_begin = 45
-	world.add_child(lamp)
-	city.box(p+Vector3(-5,1,-7),Vector3(2,2,0.3),"261d20")
-	city.sign_at(p+Vector3(-5,1.45,-7.17),"LEDGER","ffcb96",0.006)
-	city.interact(p+Vector3(-5,1.25,-7.4),"Crew ledger","Check standing",ledger)
-	city.home("building_01",p+Vector3(5,0,10.2),PI)
-	city.people.post(&"sb_boss",p+Vector3(0,0.1,5.2),0.0)
-	city.people.crowd(p+Vector3(-6,0.1,0),4,1.6,0.0,true)
-	city.people.crowd(p+Vector3(6,0.1,1),3,1.3,0.0,true)
+func place(_world, p):
+	var hq = load("res://mods/southbank/cinders_hq.gd").new()
+	rooms.clear()
+	rooms.append(AABB(p+Vector3(-14,0,-4),Vector3(22,6.5,17)))
+	await hq.build(get_parent(),p)
 
 func tell(player, line):
 	player._toast_owner(line,UIManager.ToastKind.INFO)

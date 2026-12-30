@@ -26,6 +26,7 @@ const USED := {
 	"shop":[[-8.5,-14.9,8.5,5.0],[-9,5.0,10,15.5],[-15,-16,-11,-13],[-13.6,-4.6,-12.4,-3.4],[12.4,-4.6,13.6,-3.4]],
 	"park":[[-13.6,-13.6,13.6,13.6]],
 	"court":[[-11.3,-11.3,11.3,16.6],[-4,-17,4,-10]],
+	"cinders":[[-15,-16.5,14.5,13.6],[8.5,5,14.5,16.5]],
 	"full":[[-17,-17.2,17,18.5]],
 }
 # Kerb furniture: model, half length along the street, half depth, height if it
@@ -82,7 +83,8 @@ func dress(i, p):
 	dice.seed = 4100+i*77
 	var kind = city.BLOCKS[i/6][i%6]
 	if city.SHOPS.any(func(row): return row[0]==i): kind = "shop"
-	elif i in [16,20]: kind = "court"
+	elif i==16: kind = "cinders"
+	elif i==20: kind = "court"
 	elif kind=="t": kind = "full"
 	elif i in [14,44]: kind = "foundry"
 	elif kind=="m": kind = "h"
