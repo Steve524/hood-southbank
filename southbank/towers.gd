@@ -153,6 +153,7 @@ func raise(key, spec):
 		view(hub, spec)
 		stops.append(["Penthouse",Vector3(2.2,spec.pent,spec.pent_front-16.2)])
 	lifts(hub, stops, flats.interior_min)
+	audit(hub, flats)
 	return hub
 
 # Floor to ceiling glass. The shell has no inside faces, so the city shows.
@@ -426,6 +427,7 @@ func lobby(hub, spec):
 	var w = spec.half
 	var z = spec.front
 	var back = z-spec.depth
+	var face = z+0.72 # the shell projects past the lobby line; keep the new seal outside it
 	slab(hub,Vector3(0,-0.1,(z+back)/2),Vector3(w*2,0.22,spec.depth),"dt_pave")
 	for s in [-1,1]:
 		slab(hub,Vector3(s*(w-0.15),LOW/2,(z+back)/2),Vector3(0.3,LOW,spec.depth),spec.stone)
@@ -447,14 +449,69 @@ func lobby(hub, spec):
 		slab(hub,Vector3(s*2.0,2.5,z+0.4),Vector3(0.16,0.5,0.16),"ffe2a8",false)
 	slab(hub,Vector3(0,LOW/2,back+0.15),Vector3(w*2,LOW,0.3),spec.stone)
 	slab(hub,Vector3(0,LOW-0.15,z-0.2),Vector3(w*2,0.5,0.9),spec.stone)
+	# Replace the shell's nearly-black plinth on both side elevations with stone
+	# piers and recessed-looking windows. These are visual skins, so they add no
+	# extra physics bodies and stay just outside the shell face.
+	for s in [-1,1]:
+		var side_x = s*(w+0.68)
+		slab(hub,Vector3(side_x,LOW/2,(z+back)/2),Vector3(0.34,LOW,spec.depth+0.45),spec.stone,false)
+		for along in range(-12,13,5):
+			slab(hub,Vector3(s*(w+0.9),2.05,(z+back)/2+along),Vector3(0.06,3.05,3.35),"1b2b35",false)
+		slab(hub,Vector3(s*(w+0.91),LOW-0.18,(z+back)/2),Vector3(0.12,0.32,spec.depth+0.6),spec.stone,false)
+	# A sealed transom closes the shell's missing lower-storey face. The dark glass
+	# backing keeps the sky out, while the shallow stepped header reads as an arch.
+	slab(hub,Vector3(0,5.7,face),Vector3(7.0,3.15,0.12),"17343e",false)
+	slab(hub,Vector3(0,5.7,face+0.07),Vector3(6.7,2.85,0.04),glass,false)
+	for x in [-2.25,0,2.25]: slab(hub,Vector3(x,5.7,face+0.11),Vector3(0.1,2.85,0.08),"273038",false)
+	slab(hub,Vector3(-3.65,4.65,face),Vector3(0.5,5.3,0.58),spec.stone,false)
+	slab(hub,Vector3(3.65,4.65,face),Vector3(0.5,5.3,0.58),spec.stone,false)
+	slab(hub,Vector3(0,7.28,face),Vector3(7.8,0.48,0.58),spec.stone,false)
+	for s in [-1,1]:
+		var voussoir = slab(hub,Vector3(s*2.9,7.02,face),Vector3(1.65,0.42,0.58),spec.stone,false)
+		voussoir.rotation.z = -s*0.28
 	# Awning over the doors with the name on its front, clear of any fire escape.
 	slab(hub,Vector3(0,3.15,z+1.5),Vector3(6.4,0.2,3.0),"1d2529")
 	city.picture(spec.sign,Vector3(0,3.75,z+3.14),Vector2(7.7,1.2),0.0,hub)
 	slab(hub,Vector3(0,3.75,z+3.02),Vector3(7.9,1.35,0.2),"14191c",false)
 	for x in [-2.9,2.9]: slab(hub,Vector3(x,1.55,z+2.8),Vector3(0.12,3.1,0.12),"c8a55a")
+	var transom_light = OmniLight3D.new()
+	transom_light.position = Vector3(0,5.6,face-0.4)
+	transom_light.light_color = Color("b9e9e4")
+	transom_light.omni_range = 8
+	transom_light.light_energy = 0.7
+	transom_light.distance_fade_enabled = true
+	transom_light.distance_fade_begin = 45
+	hub.add_child(transom_light)
 	# Desk and mailboxes face the doors.
 	city.prop("reception_desk",Vector3(6.2,0.02,z-7),-PI/2,hub)
 	city.prop("mailboxes",Vector3(11.55,1.0,z-4.2),-PI/2,hub,false)
+
+func audit(hub, flats):
+	# Cheap checks run after construction and stay deterministic. Duplicate triangle
+	# keys catch coplanar faces introduced by a cut, and furniture bounds catch a
+	# model pushed through an interior wall without touching saved furniture order.
+	var duplicate_faces = 0
+	for mesh_node in hub.find_children("*","MeshInstance3D",true,false):
+		if mesh_node.mesh == null: continue
+		var seen := {}
+		for surface in mesh_node.mesh.get_surface_count():
+			var arrays = mesh_node.mesh.surface_get_arrays(surface)
+			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var ids: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] else PackedInt32Array(range(verts.size()))
+			for t in range(0,ids.size(),3):
+				if t+2>=ids.size(): break
+				var points = [verts[ids[t]],verts[ids[t+1]],verts[ids[t+2]]]
+				points.sort_custom(func(a,b): return str(a)<str(b))
+				var key = "%s|%s|%s" % [points[0],points[1],points[2]]
+				if seen.has(key): duplicate_faces += 1
+				else: seen[key] = true
+	var furniture_in_walls = 0
+	var low = flats.interior_min+Vector3(0.08,0.0,0.08)
+	var high = flats.interior_max-Vector3(0.08,0.0,0.08)
+	for item in flats.get_node("Furniture").get_children()+flats.get_node("Decor").get_children():
+		var local = flats.to_local(item.global_position)
+		if local.x<low.x or local.x>high.x or local.z<low.z or local.z>high.z: furniture_in_walls += 1
+	print("[southbank] tower audit %s / duplicate_faces=%d / furniture_outside=%d" % [hub.name,duplicate_faces,furniture_in_walls])
 
 func lifts(hub, stops, low):
 	for i in stops.size():
