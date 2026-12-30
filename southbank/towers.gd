@@ -152,7 +152,7 @@ func raise(key, spec):
 		hub.add_child(penthouse)
 		view(hub, spec)
 		stops.append(["Penthouse",Vector3(2.2,spec.pent,spec.pent_front-16.2)])
-	lifts(hub, stops, flats.interior_min)
+	lifts(hub, stops)
 	return hub
 
 # Close the full 27.5 m cut, including the returns to the narrower room.
@@ -373,6 +373,8 @@ func cut(mesh, spec):
 			var low = minf(p.y,minf(q.y,r.y))
 			var high = maxf(p.y,maxf(q.y,r.y))
 			if high<=LOW: continue
+			# The old shop shades would hang above the Foundry sign.
+			if !spec.pent and low>4.6 and high<4.89 and maxf(p.z,maxf(q.z,r.z))>1.5: continue
 			# DecoTower comes with a second luminous canopy and a blue
 			# window at the back of its 1.5 m recess. Replace both together.
 			if spec.pent>0 and high<7.01 and minf(p.z,minf(q.z,r.z))>=-1.51:
@@ -441,18 +443,21 @@ func arcade(hub, at, yaw, width, count, stone):
 	wall.rotation.y = yaw
 	hub.add_child(wall)
 	var span = width/count
-	var panel = city.material("kit_wallTiles").duplicate()
-	panel.albedo_color = Color("45616a")
-	slab(wall,Vector3(0,1.97,-0.26),Vector3(width,3.94,0.16),panel,false)
+	if !city.mats.has("tower_panel"):
+		var tile = city.material("kit_wallTiles").duplicate()
+		tile.albedo_color = Color("45616a")
+		city.mats["tower_panel"] = tile
+	var panel = city.mats.tower_panel
+	slab(wall,Vector3(0,2.12,-0.19),Vector3(width-0.04,2.72,0.08),panel,false)
 	slab(wall,Vector3(0,0.35,-0.01),Vector3(width,0.7,0.5),stone,false)
 	slab(wall,Vector3(0,0.74,0.02),Vector3(width,0.08,0.54),METAL,false)
 	slab(wall,Vector3(0,3.66,0),Vector3(width,0.4,0.48),stone,false)
 	slab(wall,Vector3(0,3.94,0.04),Vector3(width,0.16,0.62),METAL,false)
 	for i in count:
 		var x = -width/2+span*(i+0.5)
-		slab(wall,Vector3(x,2.12,-0.06),Vector3(span-0.55,2.68,0.04),glass,false)
+		slab(wall,Vector3(x,2.12,-0.06),Vector3(span-0.62,2.66,0.04),glass,false)
 		for dx in [-0.24,0.24]:
-			slab(wall,Vector3(x+span*dx,2.12,0.0),Vector3(0.09,2.68,0.09),METAL,false)
+			slab(wall,Vector3(x+span*dx,2.12,0.0),Vector3(0.09,2.68,0.08),METAL,false)
 		slab(wall,Vector3(x,2.89,0.06),Vector3(span-0.52,0.09,0.12),BRONZE,false)
 		if i: slab(wall,Vector3(x-span/2,2.12,0.03),Vector3(0.6,2.68,0.54),stone,false)
 	for s in [-1,1]: slab(wall,Vector3(s*(width/2-0.17),2.12,0.03),Vector3(0.34,2.68,0.54),stone,false)
@@ -467,29 +472,29 @@ func lobby(hub, spec):
 	# The upper shell reaches z=0 even where the door is recessed.
 	slab(hub,Vector3(0,-0.1,mid),Vector3(w*2,0.22,-back),"dt_pave")
 	slab(hub,Vector3(0,2,back+0.08),Vector3(w*2,4,0.16),"")
-	arcade(hub,Vector3(0,0,back),PI,w*2-1.6,6 if deco else 5,stone)
+	arcade(hub,Vector3(0,0,back-(0.0 if deco else 0.24)),PI,w*2-1.6,6 if deco else 5,stone)
 	for s in [-1,1]:
 		if deco:
 			slab(hub,Vector3(s*(w-0.09),2,mid),Vector3(0.2,4,-back),"")
 			arcade(hub,Vector3(s*w,0,mid),s*PI/2,-back-1.6,6,stone)
 			for end in [-0.38,back+0.38]:
-				slab(hub,Vector3(s*(w-0.38),2,end),Vector3(1.36,4,1.36),stone)
-			slab(hub,Vector3(s*13.65,2,-0.75),Vector3(3.9,4,1.5),"")
+				slab(hub,Vector3(s*(w-0.38),2,end),Vector3(1.42,4,1.42),stone)
+			slab(hub,Vector3(s*13.65,2,-0.89),Vector3(3.9,4,1.26),stone)
 			arcade(hub,Vector3(s*13.65,0,0),0,3.9,1,stone)
 			# Carry the shell's entrance jambs down to the pavement.
 			slab(hub,Vector3(s*6.8,2,0.225),Vector3(1.1,4,0.95),stone,false)
-			slab(hub,Vector3(s*6.8,2,-0.88),Vector3(1.08,4,1.26),stone)
+			slab(hub,Vector3(s*6.8,2,-0.735),Vector3(1.08,4,0.97),stone)
 		else:
 			# The side shops meet the loft at x=12.
 			slab(hub,Vector3(s*11.91,2,mid),Vector3(0.16,4,24),stone)
-			slab(hub,Vector3(s*11.54,2,back+0.23),Vector3(0.78,4,0.62),stone,false)
+			slab(hub,Vector3(s*11.54,2,back-0.14),Vector3(0.78,4,0.86),stone,false)
 		for x in [2.0,6.8,11.7]:
 			slab(hub,Vector3(s*x,1.78,z),Vector3(0.46,3.56,0.56),stone)
 		for x in [4.4,9.25]:
 			slab(hub,Vector3(s*x,2.03,z),Vector3(4.46,3.06,0.08),glass)
 			slab(hub,Vector3(s*x,0.25,z),Vector3(4.48,0.5,0.36),stone)
-			slab(hub,Vector3(s*x,2.75,z+0.06),Vector3(4.5,0.1,0.16),BRONZE,false)
-			slab(hub,Vector3(s*x,2.03,z+0.05),Vector3(0.08,3.06,0.1),METAL,false)
+			slab(hub,Vector3(s*x,2.75,z+0.12),Vector3(4.5,0.1,0.1),BRONZE,false)
+			slab(hub,Vector3(s*x,2.03,z+0.09),Vector3(0.08,3.08,0.1),METAL,false)
 		var lamp = OmniLight3D.new()
 		lamp.position = Vector3(s*3.4,2.9,z+1.6)
 		lamp.light_color = Color("ffd9a0")
@@ -503,12 +508,12 @@ func lobby(hub, spec):
 	if deco:
 		# Soffits over the two deep display windows and the entrance.
 		for s in [-1,1]:
-			slab(hub,Vector3(s*9.53,3.83,-0.56),Vector3(4.38,0.38,1.26),stone,false)
-		slab(hub,Vector3(0,5.49,-0.94),Vector3(12.52,3.06,0.3),METAL,false)
+			slab(hub,Vector3(s*9.53,3.83,-0.56),Vector3(4.39,0.38,1.28),stone,false)
+		slab(hub,Vector3(0,5.47,-1.15),Vector3(12.52,3.1,0.8),METAL,false)
 		for i in range(-5,6):
 			var height = 2.4-0.21*abs(i)
-			slab(hub,Vector3(i*1.1,5.54,-0.76),Vector3(0.96,2.64,0.08),"kit_wallWood",false)
-			slab(hub,Vector3(i*1.1,5.54,-0.68),Vector3(0.09,height,0.1),BRONZE,false)
+			slab(hub,Vector3(i*1.1,5.54,-0.72),Vector3(0.96,2.64,0.08),"kit_wallWood",false)
+			slab(hub,Vector3(i*1.1,5.54,-0.64),Vector3(0.09,height,0.1),BRONZE,false)
 		for y in [4.17,6.91]:
 			slab(hub,Vector3(0,y,-0.7),Vector3(12.48,0.13,0.26),BRONZE,false)
 	# One canopy with a brass fascia, below the Foundry fire escape.
@@ -519,27 +524,28 @@ func lobby(hub, spec):
 	for y in [2.95,4.17]: slab(hub,Vector3(0,y,edge-0.1),Vector3(8.23,0.08,0.26),BRONZE,false)
 	for x in [-3.8,3.8]: slab(hub,Vector3(x,1.515,z+2.8),Vector3(0.16,3.03,0.16),BRONZE)
 	# Desk and mailboxes face the doors.
-	city.prop("reception_desk",Vector3(6.2,0.02,z-7),-PI/2,hub)
-	city.prop("mailboxes",Vector3(11.55,1.0,z-4.2),-PI/2,hub,false)
+	city.prop("reception_desk",Vector3(6.2,0.07,z-7),-PI/2,hub)
+	city.prop("mailboxes",Vector3(11.7,1.0,z-4.2),-PI/2,hub,false)
 
-func lifts(hub, stops, low):
+func lifts(hub, stops):
 	for i in stops.size():
 		var at = stops[i][1]
 		# Kept awake for arrivals: an interior's own floor sleeps until someone is near.
 		slab(hub,at-Vector3(0,0.12,0),Vector3(3.6,0.2,3.0),"")
 		var lobby_stop = i==0
 		var pent = stops[i][0]=="Penthouse"
-		var wall = Vector3(at.x,at.y,low.z+(STOREY if false else 0.0))
+		var wall: Vector3
 		var yaw = 0.0
 		if lobby_stop:
 			wall = Vector3(11.7,at.y,at.z)
 			yaw = -PI/2
 		elif pent:
-			wall = Vector3(at.x+2.1,at.y,at.z-1.2)
+			wall = Vector3(at.x+2.08,at.y,at.z-0.78)
 			yaw = -PI/2
 		else:
 			wall = Vector3(at.x+0.55,at.y,at.z+1.86)
 			yaw = PI
+		wall.y += 0.05
 		city.prop("elevator",wall,yaw,hub,false)
 		var face = Vector3.BACK.rotated(Vector3.UP,yaw)
 		var side = Vector3.RIGHT.rotated(Vector3.UP,yaw)
