@@ -6,6 +6,12 @@ static var _catalog_registered := false
 
 const NEAR := 18.0
 const FAR := 65.0
+# The closest the map camera may fly: above the roofs here, and above the 120 m
+# main tower next to it. The old town keeps its own limit.
+const ROOFS := 60.0
+const TOWER := 145.0
+var rig
+var normal := 0.0
 
 const SHOP_GLYPHS := {
 	"FAT SLICE": [&"pizza", "pizza_slice"],
@@ -45,6 +51,20 @@ func setup(main):
 	city = main
 	_add_phone_stops()
 	_register_catalog()
+
+func _process(_delta):
+	var now = WorldMapRig.current
+	if !is_instance_valid(now) or !is_instance_valid(city.district): return
+	if now!=rig:
+		rig = now
+		normal = rig.zoom_min
+	var me = city.api.player()
+	if !rig.is_active() and !is_instance_valid(me): return
+	var at = rig._target if rig.is_active() else me.global_position
+	var low = normal
+	if at.z>214: low = maxf(low,ROOFS)
+	if Vector2(at.x-25,at.z-440).length()<75: low = maxf(low,TOWER)
+	rig.zoom_min = low
 
 func place():
 	if !is_instance_valid(city) or !is_instance_valid(city.district):

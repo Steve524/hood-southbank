@@ -121,9 +121,6 @@ func build(world):
 	traffic.bind(world)
 	rig.bounds_min.x = minf(rig.bounds_min.x, -155)
 	rig.bounds_max.y = 617
-	# Canal Heights is a 120 m tower. Keep the closest map camera above its roof
-	# so opening the map in Southbank never leaves the camera inside a blank wall.
-	rig.zoom_min = maxf(rig.zoom_min, 145)
 	rig.zoom_max = 245
 	for id in [39,40,41,42]:
 		var wall = world.get_node_or_null("City/Fences/Fence_brick_wall%d" % id)
@@ -221,7 +218,8 @@ func box(at: Vector3, size: Vector3, color: String, solid := true):
 		hit.shape.size = size
 		hit.position = at
 		solids(at).add_child(hit)
-	else: mesh.visibility_range_end = 105
+	# Lawns and courts are thin and wide: they stay, or the map shows bare blocks.
+	elif size.y>0.3 or minf(size.x,size.z)<6: mesh.visibility_range_end = 105
 	district.add_child(mesh)
 	return mesh
 
