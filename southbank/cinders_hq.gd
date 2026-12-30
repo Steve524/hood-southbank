@@ -95,13 +95,13 @@ func shell():
 		for s in [-1,1]:
 			art("mural_cinders_shutter",x,bottom+h/2,-4+s*0.1,5.58,h,PI if s<0 else 0.0)
 			box(x+s*2.82,2.3,-4,0.12,4.6,0.55,IRON)
-		var bay = {4:0,-3:1,-10:2}[x]
-		art("poster_cinders_bay%d" % bay,x,bottom+h/2,-4.12,5.25,0.98)
+		var bay = {4:"motor_pool",-3:"dispatch",-10:"crew_only"}[x]
+		art("cinders_"+bay,x,bottom+h/2,-4.12,5.25,0.98)
 		box(x,bottom,-4,5.65,0.12,0.28,IRON)
 		box(x,4.69,-4.27,5.82,0.29,0.52,"kit_capRoofMetal")
 		art("cinders_glass",x,5.65,-4.22,5.5,1.22)
 		art("cinders_glass",x,5.25,13.22,5.5,1.22,0.0)
-		street.glow(p+Vector3(x,3.55,-5.1),"ff3820",1.7,6)
+		street.glow(p+Vector3(x,3.55,-5.1),"ff3820",1.2,6)
 	for z in [-4.28,13.28]: box(-3,6.7,z,22.8,0.27,0.25,RED)
 	for z in [-0.8,5.2,10.6]:
 		box(-3,6.14,z,21.6,0.55,0.24,IRON)
@@ -160,7 +160,7 @@ func yard():
 		box((gate+end)/2,0.51,-13.3,w,1.02,0.42,"cinders_brick",true)
 		box((gate+end)/2,1.04,-13.3,w,0.12,0.54,RED)
 		box(end,0.51,-8.8,0.42,1.02,8.58,"cinders_brick",true)
-		box(end,1.04,-8.8,0.54,0.12,8.58,RED)
+		box(end,1.04,-8.78,0.54,0.12,8.5,RED)
 		box(gate,1.82,-13.3,0.68,3.64,0.68,"cinders_brick",true)
 		box(gate,3.64,-13.3,0.88,0.19,0.88,RED)
 		box(gate,3.85,-13.3,0.39,0.27,0.39,"lit")
@@ -209,6 +209,8 @@ func wire(a,b):
 func fire(x,z):
 	prop("res://assets/Buildings/Physics_Props/prop_barrel.tscn",x,0.016,z,0.0,0.78)
 	var flame = CPUParticles3D.new()
+	flame.use_fixed_seed = true
+	flame.seed = 16 if x>0 else 17
 	flame.position = p+Vector3(x,1.06,z)
 	flame.amount = 18
 	flame.lifetime = 0.55
@@ -228,6 +230,7 @@ func fire(x,z):
 	flame.color_ramp.colors = PackedColorArray([Color("fff688"),Color("ff3810")])
 	var fire_mat = StandardMaterial3D.new()
 	fire_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fire_mat.albedo_color = Color("ff9024")
 	fire_mat.vertex_color_use_as_albedo = true
 	flame.mesh.material = fire_mat
 	flame.visibility_range_end = 60
