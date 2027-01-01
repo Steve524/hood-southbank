@@ -118,7 +118,7 @@ GANG = '''const GANGS := {
 	},'''
 
 manifest = {
-    "id": "southbank", "name": "Southbank", "author": "Steven", "version": "3.0.0",
+    "id": "southbank", "name": "Southbank", "author": "Steven", "version": "3.0.1",
     "description": "A second district south of town: walk-in towers, flats to rob or buy, shops with real owners, the Undertow below the streets, the Cinders headquarters, the Night Bloom greenhouse and street races. Every place is on your map.",
     "entry": "main.gd", "kind": "gameplay", "mod_api": 1, "game_version": "0.14.38",
     "tags": ["Items", "Characters", "World"],
