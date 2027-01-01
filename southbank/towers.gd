@@ -7,6 +7,7 @@ const STOREY := 3.9
 const LOW := 4.0     # height of the lobby cut
 const PENT := &"sb_penthouse"
 const PENT_PRICE := 48000
+const LIFT := &"sb_elevator"
 const KIT := "res://assets/Furniture/ApartmentFurniturePSX/props/"
 const DOORS := "res://scenes/world/interior/"
 const LOBBY := """
@@ -105,9 +106,14 @@ var layouts := {}
 var glass: StandardMaterial3D
 var penthouse: BuildingInterior
 var clipped := {}
+var floor_menu: Array
 
 func setup(main):
 	city = main
+	city.api.ui.window(LIFT,"Choose floor",Callable(),{"width":350,"on_open":show_floors})
+	city.api.net.on("southbank","floors",open_lift)
+	city.api.net.on("southbank","ride",ride)
+	city.api.net.on("southbank","arrival",arrive)
 	glass = StandardMaterial3D.new()
 	glass.albedo_color = Color(0.45,0.62,0.68,0.22)
 	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -548,26 +554,83 @@ func lifts(hub, stops):
 		wall.y += 0.05
 		city.prop("elevator",wall,yaw,hub,false)
 		var face = Vector3.BACK.rotated(Vector3.UP,yaw)
-		var side = Vector3.RIGHT.rotated(Vector3.UP,yaw)
-		if i<stops.size()-1:
-			button(hub,wall+face*0.35-side*0.5+Vector3.UP*1.2,"Up to "+stops[i+1][0],stops[i+1][1])
-		if i>0:
-			button(hub,wall+face*0.35+side*0.5+Vector3.UP*1.2,"Down to "+stops[i-1][0],stops[i-1][1])
-		if lobby_stop and stops.size()>2:
-			var last = stops[-1]
-			button(hub,wall+face*0.35+side*0.5+Vector3.UP*1.2,"Express to "+last[0],last[1])
-		elif i>1:
-			button(hub,wall+face*0.35+Vector3.UP*2.1,"Express to Lobby",stops[0][1])
-		# On the wall, just above the doors (2.8 m tall).
-		var words = city.sign_at(wall+face*0.03+Vector3.UP*3.02,stops[i][0].to_upper(),city.GOLD,0.0035,yaw,hub)
+		# One target across both doors and the call panel.
+		var area = city.interact(wall+face*0.28+Vector3.UP*1.3,"Choose floor","Elevator:",
+			request_lift.bind(stops,i),Vector3(2.2,2.4,0.4),hub)
+		area.rotation.y = yaw
+		area.max_distance = 3.0
+		area.prompt_provider = func(player):
+			return "Elevator: Hands full" if player.hands_full_for_seat() else "Elevator: Choose floor"
+		area.info_provider = func(player): return player.hands_full_for_seat()
+		stops[i].append(area)
+		# Cover the model's painted "07" with the actual landing.
+		var panel = wall+face*0.23+Vector3.UP*2.635
+		slab(hub,panel,Vector3(1.25,0.29,0.03),city.INK,false).rotation.y = yaw
+		var words = city.sign_at(panel+face*0.02,stops[i][0].to_upper(),city.GOLD,0.0026,yaw,hub)
 		words.visibility_range_end = 16
 
-func button(hub, at, title, dest):
-	var area = city.interact(at,title,"Elevator:",func(player):
-		if !player.is_sitting() and !player.hands_full_for_seat():
-			player.apply_owned_teleport(hub.to_global(dest+Vector3.UP*0.1))
-	,Vector3(0.7,0.8,0.5),hub)
-	area.max_distance = 2.6
+func request_lift(player, stops, current):
+	if player.is_sitting() or player.hands_full_for_seat(): return
+	# The game checked reach and sight on the host. Only send labels to the rider.
+	player.set_meta(LIFT,[stops,current])
+	var labels = stops.map(func(stop): return stop[0])
+	city.api.net.send_to(player.peer_id,"southbank","floors",[labels,current])
+
+func open_lift(peer, data):
+	if peer != NetUtil.SERVER_ID: return
+	floor_menu = data
+	city.api.ui.open(LIFT)
+
+func show_floors(window):
+	var box = window.content
+	for old in box.get_children():
+		box.remove_child(old)
+		old.queue_free()
+	var labels = floor_menu[0]
+	for i in range(labels.size()-1,-1,-1):
+		var here = i==floor_menu[1]
+		var button = Button.new()
+		button.text = labels[i] + ("   •   You are here" if here else "")
+		button.disabled = here
+		UIThemeLegacy.apply_item_button(button)
+		button.add_theme_font_size_override("font_size",21)
+		button.add_theme_color_override("font_disabled_color",UIThemeLegacy.ACCENT)
+		button.add_theme_stylebox_override("focus",button.get_theme_stylebox("hover"))
+		button.pressed.connect(select_floor.bind(i))
+		box.add_child(button)
+
+func select_floor(index):
+	city.api.ui.close(LIFT)
+	city.api.net.send_to_host("southbank","ride",index)
+
+func ride(peer, index):
+	if !city.api.net.is_host() or !(index is int): return
+	var player = NetUtil.player_for_peer(peer)
+	if !player or !player.has_meta(LIFT): return
+	var request = player.get_meta(LIFT)
+	player.remove_meta(LIFT)
+	var stops = request[0]
+	var from = request[1]
+	if index<0 or index>=stops.size() or index==from: return
+	var area = stops[from][2]
+	if !is_instance_valid(area) or player.is_dead() or player.is_downed(): return
+	if player.is_sitting() or player.hands_full_for_seat(): return
+	if area.reach_distance(player.global_position+Vector3.UP*1.5)>area.max_distance: return
+	if !InteractionController.server_sees(player,area,Vector3.INF): return
+	var dest = stops[index]
+	var hub = area.get_parent()
+	player.apply_owned_teleport(hub.to_global(dest[1]+Vector3.UP*0.1))
+	# West along the apartment hall, southwest toward the lobby or penthouse door.
+	var yaw = hub.global_rotation.y + (PI*0.75 if index==0 or dest[0]=="Penthouse" else PI/2)
+	city.api.net.send_to(peer,"southbank","arrival",[dest[0],yaw])
+
+func arrive(peer, data):
+	if peer != NetUtil.SERVER_ID: return
+	var player = city.api.player()
+	if !player: return
+	player.rotation.y = data[1]
+	player.reset_physics_interpolation()
+	city.api.ui.toast(data[0])
 
 func list_penthouse():
 	var book = PlannerWorld.current
